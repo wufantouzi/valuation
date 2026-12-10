@@ -16,16 +16,16 @@ let valMarket = "us";
 let valUser = null;
 let syncing = false;
 
-// ===== 市场概览指数配置 =====
+// ===== 市场概览指数配置（与 stock-web-vango 相同免费源） =====
 const INDEX_LIST = [
-  { key: "btc",  name: "BTC",       tx: null },
-  { key: "dji",  name: "道琼斯",    tx: "usDJI" },
-  { key: "spx",  name: "标普500",   tx: "usSPX" },
-  { key: "ndx",  name: "纳斯达克",  tx: "usNDX" },
-  { key: "sh",   name: "上证指数",  tx: "sh000001" },
-  { key: "sz",   name: "深圳综指",  tx: "sz399001" },
-  { key: "cyb",  name: "创业板综指", tx: "sz399006" },
-  { key: "kcb",  name: "科创综指",  tx: "sh000688" },
+  { key: "btc", name: "BTC" },
+  { key: "dji", name: "道琼斯", yahoo: "^DJI" },
+  { key: "spx", name: "标普500", yahoo: "^GSPC" },
+  { key: "ndx", name: "纳斯达克", yahoo: "^IXIC" },
+  { key: "sh",  name: "上证指数", tx: "s_sh000001" },
+  { key: "sz",  name: "深圳综指", tx: "s_sz399106" },
+  { key: "cyb", name: "创业板综指", tx: "s_sz399102" },
+  { key: "kcb", name: "科创综指", tx: "s_sh000680" },
 ];
 
 window.onload = () => {
@@ -77,7 +77,82 @@ window.onload = () => {
   }
 };
 
-// ========== 市场概览核心 ==========
+// ========== 市场概览核心（CoinGecko/Coinbase + Yahoo + 腾讯） ==========
+async function fetchBTC() {
+  try {
+    const res = await fetch(
+      "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd&include_24hr_change=true",
+      { cache: "no-store" }
+    );
+    const data = await res.json();
+    return {
+      price: data.bitcoin.usd,
+      chg: data.bitcoin.usd_24h_change,
+    };
+  } catch (e) {
+    try {
+      const res = await fetch("https://api.coinbase.com/v2/prices/BTC-USD/spot", {
+        cache: "no-store",
+      });
+      const data = await res.json();
+      return { price: parseFloat(data.data.amount), chg: null };
+    } catch (e2) {
+      return null;
+    }
+  }
+}
+
+async function fetchUSIndex(symbol) {
+  try {
+    const url =
+      "https://proxy.cors.dev/https://query1.finance.yahoo.com/v8/finance/chart/" +
+      encodeURIComponent(symbol) +
+      "?range=1d&interval=1d";
+    const res = await fetch(url, { cache: "no-store" });
+    const data = await res.json();
+    const meta = data.chart.result[0].meta;
+    const price = meta.regularMarketPrice;
+    const prev = meta.chartPreviousClose || meta.previousClose;
+    const chg = ((price - prev) / prev) * 100;
+    return { price, chg };
+  } catch (e) {
+    return null;
+  }
+}
+
+async function fetchCNIndices() {
+  const codes = INDEX_LIST.filter((i) => i.tx).map((i) => i.tx);
+  const results = {};
+  try {
+    const url = "https://qt.gtimg.cn/q=" + codes.join(",");
+    let text = "";
+    try {
+      const res = await fetch(url, { mode: "cors", cache: "no-store" });
+      text = await res.text();
+    } catch (e) {
+      const proxyUrl =
+        "https://api.allorigins.win/raw?url=" + encodeURIComponent(url);
+      const res = await fetch(proxyUrl, { cache: "no-store" });
+      text = await res.text();
+    }
+    // 腾讯格式：v_s_sh000001="1~上证指数~000001~现价~...~涨跌幅~..."
+    codes.forEach((code) => {
+      const reg = new RegExp("v_" + code + '="([^"]+)"');
+      const match = text.match(reg);
+      if (match) {
+        const parts = match[1].split("~");
+        results[code] = {
+          price: parseFloat(parts[3]),
+          chg: parseFloat(parts[5]),
+        };
+      }
+    });
+  } catch (e) {
+    console.warn("A股指数获取失败", e);
+  }
+  return results;
+}
+
 function renderIndexCards(dataMap) {
   const grid = document.getElementById("idxGrid");
   if (!grid) return;
@@ -86,9 +161,12 @@ function renderIndexCards(dataMap) {
     const d = dataMap[item.key] || {};
     let priceText = "--";
     if (d.price != null && !isNaN(d.price)) {
-      priceText = Number(d.price).toLocaleString(undefined, { maximumFractionDigits: 2 });
+      priceText = Number(d.price).toLocaleString(undefined, {
+        maximumFractionDigits: 2,
+      });
     }
-    let chgText = "--", cls = "flat";
+    let chgText = "--",
+      cls = "flat";
     if (d.chg != null && !isNaN(d.chg)) {
       const chg = Number(d.chg);
       chgText = (chg > 0 ? "+" : "") + chg.toFixed(2) + "%";
@@ -96,11 +174,18 @@ function renderIndexCards(dataMap) {
     }
     const card = document.createElement("div");
     card.className = "idx-card";
-    card.innerHTML = `
-      <div class="idx-name">${item.name}</div>
-      <div class="idx-price">${priceText}</div>
-      <div class="idx-chg ${cls}">${chgText}</div>
-    `;
+    card.innerHTML =
+      '<div class="idx-name">' +
+      item.name +
+      "</div>" +
+      '<div class="idx-price">' +
+      priceText +
+      "</div>" +
+      '<div class="idx-chg ' +
+      cls +
+      '">' +
+      chgText +
+      "</div>";
     grid.appendChild(card);
   });
   const t = document.getElementById("idxUpdateTime");
@@ -113,54 +198,32 @@ function renderIndexCards(dataMap) {
 async function loadIndices() {
   const map = {};
 
-  // 1. BTC - Binance 免费接口
-  try {
-    const res = await fetch("https://api.binance.com/api/v3/ticker/24hr?symbol=BTCUSDT", { cache: "no-store" });
-    if (res.ok) {
-      const btc = await res.json();
-      map.btc = {
-        price: parseFloat(btc.lastPrice),
-        chg: parseFloat(btc.priceChangePercent)
+  const [btc, dji, spx, ndx, cn] = await Promise.all([
+    fetchBTC(),
+    fetchUSIndex("^DJI"),
+    fetchUSIndex("^GSPC"),
+    fetchUSIndex("^IXIC"),
+    fetchCNIndices(),
+  ]);
+
+  if (btc) map.btc = { price: btc.price, chg: btc.chg };
+  if (dji) map.dji = { price: dji.price, chg: dji.chg };
+  if (spx) map.spx = { price: spx.price, chg: spx.chg };
+  if (ndx) map.ndx = { price: ndx.price, chg: ndx.chg };
+
+  INDEX_LIST.forEach((item) => {
+    if (item.tx && cn[item.tx]) {
+      map[item.key] = {
+        price: cn[item.tx].price,
+        chg: cn[item.tx].chg,
       };
     }
-  } catch (e) {
-    console.warn("BTC失败", e);
-  }
-
-  // 2. A股 + 美股指数 - 腾讯免费接口
-  try {
-    const codes = INDEX_LIST.filter(i => i.tx).map(i => i.tx).join(",");
-    const url = "https://qt.gtimg.cn/q=" + codes;
-    const res = await fetch(url, { cache: "no-store" });
-    if (res.ok) {
-      const text = await res.text();
-      // 解析腾讯返回格式：v_xxx="1~名称~代码~现价~昨收~...~涨跌幅~..."
-      const lines = text.split(";");
-      lines.forEach(line => {
-        if (!line.includes('="')) return;
-        const m = line.match(/v_([^=]+)="([^"]+)"/);
-        if (!m) return;
-        const symbol = m[1];
-        const parts = m[2].split("~");
-        if (parts.length < 33) return;
-
-        const price = parseFloat(parts[3]);
-        const chg = parseFloat(parts[32]); // 涨跌幅 %
-
-        const item = INDEX_LIST.find(i => i.tx === symbol);
-        if (item && !isNaN(price)) {
-          map[item.key] = { price, chg: isNaN(chg) ? null : chg };
-        }
-      });
-    }
-  } catch (e) {
-    console.warn("腾讯指数失败（可能CORS）", e);
-  }
+  });
 
   renderIndexCards(map);
 }
 
-// ========== 原有功能（保持不变） ==========
+// ========== 原有功能 ==========
 function isLoggedIn() {
   return !!(valUser && (valUser.token || valUser.phone));
 }
