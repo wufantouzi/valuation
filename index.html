@@ -92,55 +92,73 @@
     #status .down { color: #26a69a; font-weight: 600; }
     #status .flat { color: #aaa; }
 
-    /* ===== 市场概览 ===== */
+    /* ===== 市场概览（紧凑优化） ===== */
     .market-overview {
-      background: #161616;
-      border-bottom: 1px solid #333;
-      padding: 10px 14px 12px;
+      background: #141414;
+      border-bottom: 1px solid #2a2a2a;
+      padding: 8px 12px 10px;
       flex-shrink: 0;
     }
     .market-overview-title {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 8px;
-      font-size: 13px;
-      color: #aaa;
+      margin-bottom: 6px;
+      font-size: 12px;
+      color: #888;
     }
     .market-overview-title span:first-child {
       font-weight: 600;
       color: #f0d48a;
+      font-size: 13px;
     }
     .idx-grid {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 8px;
+      grid-template-columns: repeat(8, minmax(0, 1fr));
+      gap: 6px;
     }
     .idx-card {
-      background: #1e1e1e;
+      background: #1a1a1a;
       border: 1px solid #2a2a2a;
-      border-radius: 10px;
-      padding: 8px 10px;
-      text-align: center;
+      border-radius: 8px;
+      padding: 6px 8px;
+      text-align: left;
+      min-width: 0;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .idx-card:hover {
+      border-color: #444;
+      background: #222;
     }
     .idx-name {
-      font-size: 12px;
-      color: #999;
-      margin-bottom: 4px;
+      font-size: 11px;
+      color: #888;
+      margin-bottom: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .idx-price {
-      font-size: 15px;
+      font-size: 13px;
       font-weight: 700;
-      color: #e0e0e0;
+      color: #e8e8e8;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .idx-chg {
-      font-size: 12px;
-      margin-top: 2px;
+      font-size: 11px;
+      margin-top: 1px;
       font-weight: 600;
+      font-variant-numeric: tabular-nums;
     }
     .idx-chg.up { color: #ef5350; }
     .idx-chg.down { color: #26a69a; }
-    .idx-chg.flat { color: #888; }
+    .idx-chg.flat { color: #777; }
+    .idx-card.up-card { border-left: 3px solid #ef5350; }
+    .idx-card.down-card { border-left: 3px solid #26a69a; }
+    .idx-card.flat-card { border-left: 3px solid #444; }
 
     #signals {
       padding: 6px 12px; color: #ff9800; font-size: 12px; background: #1a1a1a;
@@ -364,10 +382,14 @@
     }
     .pay-card .close-btn:hover { color: #fff; }
 
+    @media (max-width: 1200px) {
+      .idx-grid { grid-template-columns: repeat(4, 1fr); }
+    }
     @media (max-width: 960px) {
       .header-title { font-size: 18px; }
       .header-row1 input { max-width: none; }
-      .idx-grid { grid-template-columns: repeat(2, 1fr); }
+      .idx-grid { grid-template-columns: repeat(4, 1fr); gap: 5px; }
+      .idx-price { font-size: 12px; }
       .main { flex-direction: column; }
       .panel-val, .panel-watch, .panel-chart {
         width: 100%; min-width: 0; border: none; display: none; flex: 1; min-height: 0;
@@ -376,6 +398,9 @@
       .mobile-tabs { display: flex; }
       #btnRefresh { display: none; }
       #btnRefresh.show-on-chart { display: inline-block; }
+    }
+    @media (max-width: 560px) {
+      .idx-grid { grid-template-columns: repeat(2, 1fr); }
     }
   </style>
 </head>
@@ -505,3 +530,4 @@
     });
   </script>
 </body>
+</html>
