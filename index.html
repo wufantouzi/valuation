@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>WuFan 量化估值查询</title>
 
-  
   <script src="lightweight-charts.standalone.production.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -93,7 +92,7 @@
     #status .down { color: #26a69a; font-weight: 600; }
     #status .flat { color: #aaa; }
 
-    /* ===== 市场概览（紧凑：价+涨跌同行） ===== */
+    /* ===== 市场概览（对齐 stock-web-vango） ===== */
     .market-overview {
       background: #141414;
       border-bottom: 1px solid #2a2a2a;
@@ -115,8 +114,8 @@
     }
     .idx-grid {
       display: grid;
-      grid-template-columns: repeat(8, minmax(0, 1fr));
-      gap: 6px;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 8px;
     }
     .idx-card {
       background: #1a1a1a;
@@ -392,14 +391,18 @@
     }
     .pay-card .close-btn:hover { color: #fff; }
 
-    @media (max-width: 1200px) {
-      .idx-grid { grid-template-columns: repeat(4, 1fr); }
+    /* 手机强制 2 列（与 stock-web-vango 手机观感一致） */
+    @media (max-width: 640px) {
+      .idx-grid {
+        grid-template-columns: repeat(2, 1fr) !important;
+        gap: 6px;
+      }
+      .idx-price { font-size: 12px; }
     }
+
     @media (max-width: 960px) {
       .header-title { font-size: 18px; }
       .header-row1 input { max-width: none; }
-      .idx-grid { grid-template-columns: repeat(2, 1fr); gap: 6px; }
-      .idx-price { font-size: 12px; }
       .main { flex-direction: column; }
       .panel-val, .panel-watch, .panel-chart {
         width: 100%; min-width: 0; border: none; display: none; flex: 1; min-height: 0;
