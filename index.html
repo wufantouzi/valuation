@@ -92,7 +92,7 @@
     #status .down { color: #26a69a; font-weight: 600; }
     #status .flat { color: #aaa; }
 
-    /* ===== 市场概览（紧凑优化） ===== */
+    /* ===== 市场概览（紧凑：价+涨跌同行） ===== */
     .market-overview {
       background: #141414;
       border-bottom: 1px solid #2a2a2a;
@@ -133,10 +133,17 @@
     .idx-name {
       font-size: 11px;
       color: #888;
-      margin-bottom: 2px;
+      margin-bottom: 3px;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+    }
+    .idx-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 6px;
+      min-width: 0;
     }
     .idx-price {
       font-size: 13px;
@@ -146,12 +153,14 @@
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+      min-width: 0;
     }
     .idx-chg {
       font-size: 11px;
-      margin-top: 1px;
       font-weight: 600;
       font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      flex-shrink: 0;
     }
     .idx-chg.up { color: #ef5350; }
     .idx-chg.down { color: #26a69a; }
@@ -388,7 +397,7 @@
     @media (max-width: 960px) {
       .header-title { font-size: 18px; }
       .header-row1 input { max-width: none; }
-      .idx-grid { grid-template-columns: repeat(4, 1fr); gap: 5px; }
+      .idx-grid { grid-template-columns: repeat(2, 1fr); gap: 6px; }
       .idx-price { font-size: 12px; }
       .main { flex-direction: column; }
       .panel-val, .panel-watch, .panel-chart {
@@ -398,9 +407,6 @@
       .mobile-tabs { display: flex; }
       #btnRefresh { display: none; }
       #btnRefresh.show-on-chart { display: inline-block; }
-    }
-    @media (max-width: 560px) {
-      .idx-grid { grid-template-columns: repeat(2, 1fr); }
     }
   </style>
 </head>
@@ -420,7 +426,6 @@
     </div>
   </div>
 
-  <!-- 市场概览指数模块 -->
   <div class="market-overview" id="marketOverview">
     <div class="market-overview-title">
       <span>市场概览</span>
