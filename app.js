@@ -16,7 +16,6 @@ let valMarket = "us";
 let valUser = null;
 let syncing = false;
 
-// ===== 市场概览指数配置（与 stock-web-vango 相同免费源） =====
 const INDEX_LIST = [
   { key: "btc", name: "BTC" },
   { key: "dji", name: "道琼斯", yahoo: "^DJI" },
@@ -68,7 +67,6 @@ window.onload = () => {
   loadData(currentCode);
   refreshWatchMeta();
 
-  // 启动指数模块
   loadIndices();
   setInterval(loadIndices, 30 * 1000);
 
@@ -77,8 +75,6 @@ window.onload = () => {
   }
 };
 
-
-// ========== 市场概览核心（CoinGecko/Coinbase + Yahoo + 腾讯） ==========
 async function fetchBTC() {
   try {
     const res = await fetch(
@@ -86,19 +82,20 @@ async function fetchBTC() {
       { cache: "no-store" }
     );
     const data = await res.json();
-    return {
-      price: data.bitcoin.usd,
-      chg: data.bitcoin.usd_24h_change,
-    };
+    return { price: data.bitcoin.usd, chg: data.bitcoin.usd_24h_change };
   } catch (e) {
     try {
-      const res = await fetch("https://api.coinbase.com/v2/prices/BTC-USD/spot", {
-        cache: "no-store",
-      });
+      const res = await fetch("https://api.binance.com/api/v3/ticker/24hr?symbol=BTCUSDT", { cache: "no-store" });
       const data = await res.json();
-      return { price: parseFloat(data.data.amount), chg: null };
+      return { price: parseFloat(data.lastPrice), chg: parseFloat(data.priceChangePercent) };
     } catch (e2) {
-      return null;
+      try {
+        const res = await fetch("https://api.coinbase.com/v2/prices/BTC-USD/spot", { cache: "no-store" });
+        const data = await res.json();
+        return { price: parseFloat(data.data.amount), chg: null };
+      } catch (e3) {
+        return null;
+      }
     }
   }
 }
@@ -131,12 +128,10 @@ async function fetchCNIndices() {
       const res = await fetch(url, { mode: "cors", cache: "no-store" });
       text = await res.text();
     } catch (e) {
-      const proxyUrl =
-        "https://api.allorigins.win/raw?url=" + encodeURIComponent(url);
+      const proxyUrl = "https://api.allorigins.win/raw?url=" + encodeURIComponent(url);
       const res = await fetch(proxyUrl, { cache: "no-store" });
       text = await res.text();
     }
-    // 腾讯格式：v_s_sh000001="1~上证指数~000001~现价~...~涨跌幅~..."
     codes.forEach((code) => {
       const reg = new RegExp("v_" + code + '="([^"]+)"');
       const match = text.match(reg);
@@ -153,8 +148,6 @@ async function fetchCNIndices() {
   }
   return results;
 }
-
-
 
 function renderIndexCards(dataMap) {
   const grid = document.getElementById("idxGrid");
@@ -181,8 +174,10 @@ function renderIndexCards(dataMap) {
     card.className = "idx-card " + cardCls;
     card.innerHTML =
       '<div class="idx-name">' + item.name + "</div>" +
-      '<div class="idx-price">' + priceText + "</div>" +
-      '<div class="idx-chg ' + cls + '">' + chgText + "</div>";
+      '<div class="idx-row">' +
+        '<div class="idx-price">' + priceText + "</div>" +
+        '<div class="idx-chg ' + cls + '">' + chgText + "</div>" +
+      "</div>";
     grid.appendChild(card);
   });
   const t = document.getElementById("idxUpdateTime");
@@ -192,14 +187,8 @@ function renderIndexCards(dataMap) {
   }
 }
 
-
-
-
-
-
 async function loadIndices() {
   const map = {};
-
   const [btc, dji, spx, ndx, cn] = await Promise.all([
     fetchBTC(),
     fetchUSIndex("^DJI"),
@@ -207,25 +196,18 @@ async function loadIndices() {
     fetchUSIndex("^IXIC"),
     fetchCNIndices(),
   ]);
-
   if (btc) map.btc = { price: btc.price, chg: btc.chg };
   if (dji) map.dji = { price: dji.price, chg: dji.chg };
   if (spx) map.spx = { price: spx.price, chg: spx.chg };
   if (ndx) map.ndx = { price: ndx.price, chg: ndx.chg };
-
   INDEX_LIST.forEach((item) => {
     if (item.tx && cn[item.tx]) {
-      map[item.key] = {
-        price: cn[item.tx].price,
-        chg: cn[item.tx].chg,
-      };
+      map[item.key] = { price: cn[item.tx].price, chg: cn[item.tx].chg };
     }
   });
-
   renderIndexCards(map);
 }
 
-// ========== 原有功能 ==========
 function isLoggedIn() {
   return !!(valUser && (valUser.token || valUser.phone));
 }
@@ -537,7 +519,7 @@ async function loadData(code) {
   const market = detectMarket(code);
   const status = document.getElementById("status");
   const signalsDiv = document.getElementById("signals");
-  
+
   status.textContent = "正在加载 " + code + " ...";
   signalsDiv.textContent = "加载中...";
 
@@ -598,7 +580,6 @@ async function loadData(code) {
   } catch (err) {
     console.error(err);
     const errMsg = "加载失败：" + err.message;
-
     if (window.matchMedia("(max-width: 960px)").matches) {
       const isChartPage = document.getElementById("panelChart").classList.contains("m-show");
       status.textContent = isChartPage ? errMsg : "";
