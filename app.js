@@ -16,6 +16,17 @@ let valMarket = "us";
 let valUser = null;
 let syncing = false;
 
+// ===== 市场概览指数配置 =====
+const INDEX_LIST = [
+  { key: "btc",  name: "BTC",       tx: null },
+  { key: "dji",  name: "道琼斯",    tx: "usDJI" },
+  { key: "spx",  name: "标普500",   tx: "usSPX" },
+  { key: "ndx",  name: "纳斯达克",  tx: "usNDX" },
+  { key: "sh",   name: "上证指数",  tx: "sh000001" },
+  { key: "sz",   name: "深圳综指",  tx: "sz399001" },
+  { key: "cyb",  name: "创业板综指", tx: "sz399006" },
+  { key: "kcb",  name: "科创综指",  tx: "sh000688" },
+];
 
 window.onload = () => {
   document.getElementById("btnAdd").onclick = onAddClick;
@@ -57,11 +68,99 @@ window.onload = () => {
   loadData(currentCode);
   refreshWatchMeta();
 
+  // 启动指数模块
+  loadIndices();
+  setInterval(loadIndices, 30 * 1000);
+
   if (window.matchMedia("(max-width: 960px)").matches) {
     switchMobileTab("val");
   }
 };
 
+// ========== 市场概览核心 ==========
+function renderIndexCards(dataMap) {
+  const grid = document.getElementById("idxGrid");
+  if (!grid) return;
+  grid.innerHTML = "";
+  INDEX_LIST.forEach((item) => {
+    const d = dataMap[item.key] || {};
+    let priceText = "--";
+    if (d.price != null && !isNaN(d.price)) {
+      priceText = Number(d.price).toLocaleString(undefined, { maximumFractionDigits: 2 });
+    }
+    let chgText = "--", cls = "flat";
+    if (d.chg != null && !isNaN(d.chg)) {
+      const chg = Number(d.chg);
+      chgText = (chg > 0 ? "+" : "") + chg.toFixed(2) + "%";
+      cls = chg > 0 ? "up" : chg < 0 ? "down" : "flat";
+    }
+    const card = document.createElement("div");
+    card.className = "idx-card";
+    card.innerHTML = `
+      <div class="idx-name">${item.name}</div>
+      <div class="idx-price">${priceText}</div>
+      <div class="idx-chg ${cls}">${chgText}</div>
+    `;
+    grid.appendChild(card);
+  });
+  const t = document.getElementById("idxUpdateTime");
+  if (t) {
+    const now = new Date();
+    t.textContent = "更新于 " + now.toTimeString().slice(0, 8);
+  }
+}
+
+async function loadIndices() {
+  const map = {};
+
+  // 1. BTC - Binance 免费接口
+  try {
+    const res = await fetch("https://api.binance.com/api/v3/ticker/24hr?symbol=BTCUSDT", { cache: "no-store" });
+    if (res.ok) {
+      const btc = await res.json();
+      map.btc = {
+        price: parseFloat(btc.lastPrice),
+        chg: parseFloat(btc.priceChangePercent)
+      };
+    }
+  } catch (e) {
+    console.warn("BTC失败", e);
+  }
+
+  // 2. A股 + 美股指数 - 腾讯免费接口
+  try {
+    const codes = INDEX_LIST.filter(i => i.tx).map(i => i.tx).join(",");
+    const url = "https://qt.gtimg.cn/q=" + codes;
+    const res = await fetch(url, { cache: "no-store" });
+    if (res.ok) {
+      const text = await res.text();
+      // 解析腾讯返回格式：v_xxx="1~名称~代码~现价~昨收~...~涨跌幅~..."
+      const lines = text.split(";");
+      lines.forEach(line => {
+        if (!line.includes('="')) return;
+        const m = line.match(/v_([^=]+)="([^"]+)"/);
+        if (!m) return;
+        const symbol = m[1];
+        const parts = m[2].split("~");
+        if (parts.length < 33) return;
+
+        const price = parseFloat(parts[3]);
+        const chg = parseFloat(parts[32]); // 涨跌幅 %
+
+        const item = INDEX_LIST.find(i => i.tx === symbol);
+        if (item && !isNaN(price)) {
+          map[item.key] = { price, chg: isNaN(chg) ? null : chg };
+        }
+      });
+    }
+  } catch (e) {
+    console.warn("腾讯指数失败（可能CORS）", e);
+  }
+
+  renderIndexCards(map);
+}
+
+// ========== 原有功能（保持不变） ==========
 function isLoggedIn() {
   return !!(valUser && (valUser.token || valUser.phone));
 }
@@ -85,18 +184,13 @@ function switchMobileTab(tab) {
 
   const btnRefresh = document.getElementById("btnRefresh");
   if (btnRefresh && window.matchMedia("(max-width: 960px)").matches) {
-    if (tab === "chart") {
-      btnRefresh.classList.add("show-on-chart");
-    } else {
-      btnRefresh.classList.remove("show-on-chart");
-    }
+    if (tab === "chart") btnRefresh.classList.add("show-on-chart");
+    else btnRefresh.classList.remove("show-on-chart");
   }
 
   if (window.matchMedia("(max-width: 960px)").matches && tab !== "chart") {
     const st = document.getElementById("status");
-    if (st && st.textContent.startsWith("加载失败")) {
-      st.textContent = "";
-    }
+    if (st && st.textContent.startsWith("加载失败")) st.textContent = "";
   }
 
   if (tab === "chart") setTimeout(resizeCharts, 50);
