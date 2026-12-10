@@ -1,5 +1,3 @@
-
-
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -19,7 +17,6 @@
       -webkit-tap-highlight-color: transparent;
     }
 
-    /* ========== 顶部 Header ========== */
     .header {
       background: #1a1a1a;
       border-bottom: 1px solid #333;
@@ -35,7 +32,6 @@
       margin-bottom: 10px;
       line-height: 1.3;
     }
-
     .header-row1 {
       display: flex;
       gap: 6px;
@@ -48,7 +44,6 @@
       min-width: 0;
       max-width: 200px;
     }
-
     .header-row2 {
       display: flex;
       gap: 8px;
@@ -97,6 +92,56 @@
     #status .down { color: #26a69a; font-weight: 600; }
     #status .flat { color: #aaa; }
 
+    /* ===== 市场概览 ===== */
+    .market-overview {
+      background: #161616;
+      border-bottom: 1px solid #333;
+      padding: 10px 14px 12px;
+      flex-shrink: 0;
+    }
+    .market-overview-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 13px;
+      color: #aaa;
+    }
+    .market-overview-title span:first-child {
+      font-weight: 600;
+      color: #f0d48a;
+    }
+    .idx-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+    .idx-card {
+      background: #1e1e1e;
+      border: 1px solid #2a2a2a;
+      border-radius: 10px;
+      padding: 8px 10px;
+      text-align: center;
+    }
+    .idx-name {
+      font-size: 12px;
+      color: #999;
+      margin-bottom: 4px;
+    }
+    .idx-price {
+      font-size: 15px;
+      font-weight: 700;
+      color: #e0e0e0;
+    }
+    .idx-chg {
+      font-size: 12px;
+      margin-top: 2px;
+      font-weight: 600;
+    }
+    .idx-chg.up { color: #ef5350; }
+    .idx-chg.down { color: #26a69a; }
+    .idx-chg.flat { color: #888; }
+
     #signals {
       padding: 6px 12px; color: #ff9800; font-size: 12px; background: #1a1a1a;
       border-bottom: 1px solid #333; min-height: 28px; flex-shrink: 0;
@@ -119,20 +164,17 @@
       flex-shrink: 0;
     }
 
-    /* ===== 估值面板 ===== */
     .panel-val-body {
       flex: 1;
       overflow-y: auto;
       padding: 14px 14px 20px;
       -webkit-overflow-scrolling: touch;
     }
-
     .market-switch {
       display: flex;
       gap: 10px;
       margin-bottom: 12px;
     }
-
     .market-btn {
       flex: 1;
       max-width: 100px;
@@ -145,32 +187,27 @@
       cursor: pointer;
       text-align: center;
     }
-
     .market-btn.active {
       background: linear-gradient(180deg, #f0d48a, #c9a14a);
       color: #1a1406;
       border-color: transparent;
       font-weight: 600;
     }
-
     .search-row {
       display: flex;
       gap: 8px;
       margin-bottom: 0;
     }
-
     .search-row input {
       flex: 1;
       min-width: 0;
     }
-
     #val-status {
       font-size: 12px;
       color: #aaa;
       min-height: 0;
       margin-bottom: 0;
     }
-
     #val-result, #val-paywall {
       display: none;
       background: #1e1e1e;
@@ -180,7 +217,6 @@
       margin-top: 6px;
       margin-bottom: 12px;
     }
-
     .val-grid {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -195,7 +231,6 @@
     .val-cell .k { font-size: 11px; color: #888; }
     .val-cell .v { font-size: 14px; font-weight: 600; margin-top: 2px; word-break: break-all; }
 
-    /* 账户区 —— 间距与上方切换按钮保持一致（12px） */
     .account-bar {
       margin-top: 12px;
       padding: 12px;
@@ -206,30 +241,23 @@
       flex-direction: column;
       gap: 10px;
     }
-
     .account-info {
       font-size: 13px;
       color: #ccc;
       line-height: 1.5;
       word-break: break-all;
     }
-
     .account-actions {
       display: flex;
       gap: 12px;
     }
-
     .account-actions button {
       flex: 1;
       min-height: 40px;
       font-size: 14px;
     }
+    .account-actions .ghost { background: #333; }
 
-    .account-actions .ghost {
-      background: #333;
-    }
-
-    /* 说明区 */
     .val-tip {
       margin-top: 14px;
       padding-top: 12px;
@@ -238,21 +266,13 @@
       line-height: 1.65;
       color: #aaa;
     }
-
-    .val-tip p {
-      margin: 0 0 8px 0;
-    }
-
-    .val-tip p:last-child {
-      margin-bottom: 0;
-    }
-
+    .val-tip p { margin: 0 0 8px 0; }
+    .val-tip p:last-child { margin-bottom: 0; }
     .val-tip strong {
       color: #f0d48a;
       font-size: 13.5px;
     }
 
-    /* 图表区 */
     .panel-chart {
       flex: 1; min-width: 0; min-height: 0;
       display: flex; flex-direction: column; background: #0f0f0f;
@@ -261,7 +281,6 @@
     #volume-chart { flex: 1 1 0; min-height: 70px; width: 100%; border-top: 1px solid #333; }
     #kdj-chart { flex: 1 1 0; min-height: 70px; width: 100%; border-top: 1px solid #333; }
 
-    /* 自选股 */
     .watch-head {
       display: grid; grid-template-columns: 72px 1fr 64px 28px; gap: 4px;
       padding: 8px 10px; font-size: 12px; color: #888;
@@ -293,7 +312,6 @@
     }
     .mobile-tabs button.active { color: #f0d48a; background: #222; }
 
-    /* 登录弹窗 */
     #login-modal {
       display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75);
       z-index: 200; place-items: center; padding: 16px;
@@ -308,7 +326,6 @@
     .login-row input { flex: 1; }
     #login-msg { font-size: 12px; color: #aaa; min-height: 18px; }
 
-    /* 支付弹窗 */
     #payModal {
       display: none;
       position: fixed;
@@ -347,30 +364,24 @@
     }
     .pay-card .close-btn:hover { color: #fff; }
 
-    /* 手机端 */
     @media (max-width: 960px) {
       .header-title { font-size: 18px; }
       .header-row1 input { max-width: none; }
+      .idx-grid { grid-template-columns: repeat(2, 1fr); }
       .main { flex-direction: column; }
       .panel-val, .panel-watch, .panel-chart {
         width: 100%; min-width: 0; border: none; display: none; flex: 1; min-height: 0;
       }
       .panel-chart.m-show, .panel-val.m-show, .panel-watch.m-show { display: flex; }
       .mobile-tabs { display: flex; }
-
-      #btnRefresh {
-        display: none;
-      }
-      #btnRefresh.show-on-chart {
-        display: inline-block;
-      }
+      #btnRefresh { display: none; }
+      #btnRefresh.show-on-chart { display: inline-block; }
     }
   </style>
 </head>
 <body>
   <div class="header">
     <div class="header-title">WuFan 量化估值查询</div>
-
     <div class="header-row1">
       <input id="codeInput" placeholder="A股6位 / 美股代码" />
       <button type="button" id="btnAdd">添自选</button>
@@ -378,43 +389,43 @@
       <button type="button" id="btnLoginTop">登录</button>
       <button type="button" class="ghost" id="btnLogout">退出登录</button>
     </div>
-
     <div class="header-row2">
       <span id="member-status">未登录</span>
       <span id="status">准备就绪</span>
     </div>
   </div>
 
+  <!-- 市场概览指数模块 -->
+  <div class="market-overview" id="marketOverview">
+    <div class="market-overview-title">
+      <span>市场概览</span>
+      <span id="idxUpdateTime">更新于 --</span>
+    </div>
+    <div class="idx-grid" id="idxGrid"></div>
+  </div>
+
   <div class="main">
-    <!-- 估值面板 -->
     <div class="panel-val" id="panelVal">
       <div class="panel-title">量化估价查询</div>
       <div class="panel-val-body">
-
         <div class="market-switch">
           <button type="button" class="market-btn active" data-market="cn" id="btnMktCn">A股</button>
           <button type="button" class="market-btn" data-market="us" id="btnMktUs">美股</button>
         </div>
-
         <div class="search-row">
           <input id="val-query" type="text" placeholder="代码或名称" />
           <button type="button" class="gold" id="btnValLookup">查估值</button>
         </div>
-
         <p id="val-status"></p>
-
         <div id="val-result"></div>
         <div id="val-paywall"></div>
-
         <div class="account-bar">
           <div class="account-info" id="val-account">未登录</div>
-
           <div class="account-actions">
             <button type="button" class="ghost" id="btnLogoutVal">退出登录</button>
             <button type="button" class="gold" onclick="openPayModal()">开通会员</button>
           </div>
         </div>
-
         <div class="val-tip">
           <p><strong>估价系统简介</strong></p>
           <p>1】可查询5000多支A股+3500多支美股的估价（Ai提取财务数据，多模型计算）。</p>
@@ -422,11 +433,9 @@
           <p>3】开通会员可点上方按钮，或添加QQ:3237514021　微信：TrustFan2</p>
           <p>4】查询结果仅供参考，盈亏自负。望知晓！！</p>
         </div>
-
       </div>
     </div>
 
-    <!-- 行情面板 -->
     <div class="panel-chart m-show" id="panelChart">
       <div id="signals">暂无明显信号</div>
       <div id="main-chart"></div>
@@ -434,7 +443,6 @@
       <div id="kdj-chart"></div>
     </div>
 
-    <!-- 自选面板 -->
     <div class="panel-watch" id="panelWatch">
       <div class="panel-title">自选股</div>
       <div class="watch-head">
@@ -451,7 +459,6 @@
     <button type="button" data-tab="watch">自选</button>
   </div>
 
-  <!-- 登录弹窗 -->
   <div id="login-modal">
     <div class="login-card">
       <h3>手机号登录</h3>
@@ -466,28 +473,22 @@
     </div>
   </div>
 
-  <!-- 支付弹窗 -->
   <div id="payModal">
     <div class="pay-card">
       <span class="close-btn" onclick="closePayModal()">&times;</span>
       <h2>扫码开通会员</h2>
       <div style="margin-bottom:12px;">
-        <img src="./wechat-pay.jpg" 
-             alt="微信收款码" 
-             style="width: 240px; height: 240px; border-radius: 8px; border: 1px solid #444;">
+        <img src="./wechat-pay.jpg" alt="微信收款码" style="width: 240px; height: 240px; border-radius: 8px; border: 1px solid #444;">
       </div>
-    
-
       <p style="font-size:13px; line-height:1.5;">
-       <span style="color:#ff4d4f; font-weight:bold;">
-         扫码选开通哪个VIP，填信息：电话及贵姓，付款即可<br>
-         开通成功后，客服会发短信到您手机
-          </span><br>
-       <span style="color:#aaa;">
-            若短信未收到，请微信：TrustFan2 或 QQ：3237514021
+        <span style="color:#ff4d4f; font-weight:bold;">
+          扫码选开通哪个VIP，填信息：电话及贵姓，付款即可<br>
+          开通成功后，客服会发短信到您手机
+        </span><br>
+        <span style="color:#aaa;">
+          若短信未收到，请微信：TrustFan2 或 QQ：3237514021
         </span>
-     </p>
-    
+      </p>
     </div>
   </div>
 
@@ -504,7 +505,3 @@
     });
   </script>
 </body>
-</html>
-
-
-
