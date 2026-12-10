@@ -154,6 +154,8 @@ async function fetchCNIndices() {
   return results;
 }
 
+
+
 function renderIndexCards(dataMap) {
   const grid = document.getElementById("idxGrid");
   if (!grid) return;
@@ -167,26 +169,20 @@ function renderIndexCards(dataMap) {
       });
     }
     let chgText = "--",
-      cls = "flat";
+      cls = "flat",
+      cardCls = "flat-card";
     if (d.chg != null && !isNaN(d.chg)) {
       const chg = Number(d.chg);
       chgText = (chg > 0 ? "+" : "") + chg.toFixed(2) + "%";
       cls = chg > 0 ? "up" : chg < 0 ? "down" : "flat";
+      cardCls = chg > 0 ? "up-card" : chg < 0 ? "down-card" : "flat-card";
     }
     const card = document.createElement("div");
-    card.className = "idx-card";
+    card.className = "idx-card " + cardCls;
     card.innerHTML =
-      '<div class="idx-name">' +
-      item.name +
-      "</div>" +
-      '<div class="idx-price">' +
-      priceText +
-      "</div>" +
-      '<div class="idx-chg ' +
-      cls +
-      '">' +
-      chgText +
-      "</div>";
+      '<div class="idx-name">' + item.name + "</div>" +
+      '<div class="idx-price">' + priceText + "</div>" +
+      '<div class="idx-chg ' + cls + '">' + chgText + "</div>";
     grid.appendChild(card);
   });
   const t = document.getElementById("idxUpdateTime");
@@ -195,6 +191,11 @@ function renderIndexCards(dataMap) {
     t.textContent = "更新于 " + now.toTimeString().slice(0, 8);
   }
 }
+
+
+
+
+
 
 async function loadIndices() {
   const map = {};
