@@ -2,12 +2,9 @@ const API_BASE = "https://vango-member-hhjebqnncv.cn-hangzhou.fcapp.run";
 const DEFAULT_CODE = "600600";
 const DEFAULT_US_CODE = "AAPL";
 const DEFAULT_WATCHLIST = [DEFAULT_CODE, DEFAULT_US_CODE];
-const MAX_WATCH = 5;
+const MAX_WATCH = 10;
 const SESSION_KEY = "vango-session";
 const PARAMS = { ma: [5, 10, 30], bollMid: 72, bollVar: 72, bollMult: 1.6, kdjN: 50 };
-
-// ===== 免费行情配置 =====
-// 美股兜底：https://finnhub.io 免费注册；不填也能用腾讯 usXXX.OQ
 const FINNHUB_TOKEN = "";
 
 let chart, volumeChart, kdjChart;
@@ -20,15 +17,19 @@ let valMarket = "us";
 let valUser = null;
 let syncing = false;
 
+// tx: 腾讯/新浪报价代码；chartCode: 点卡片时加载K线用的内部代码
 const INDEX_LIST = [
-  { key: "btc",  name: "BTC",       tx: null },
-  { key: "dji",  name: "道琼斯",    tx: "usDJI" },
-  { key: "spx",  name: "标普500",   tx: "usSPX" },
-  { key: "ndx",  name: "纳斯达克",  tx: "usNDX" },
-  { key: "sh",   name: "上证指数",  tx: "sh000001" },
-  { key: "sz",   name: "深圳综指",  tx: "sz399001" },
-  { key: "cyb",  name: "创业板综指", tx: "sz399006" },
-  { key: "kcb",  name: "科创综指",  tx: "sh000688" },
+  { key: "btc",  name: "BTC",     tx: null,        chartCode: "BTCUSDT", market: "crypto" },
+  { key: "gold", name: "黄金",    tx: "hf_GC",     chartCode: "hf_GC",   market: "fut" },
+  { key: "oil",  name: "原油",    tx: "hf_CL",     chartCode: "hf_CL",   market: "fut" },
+  { key: "dxy",  name: "美元指数", tx: "DINIW",    chartCode: "DINIW",   market: "fx" },
+  { key: "dji",  name: "道琼斯",  tx: "usDJI",     chartCode: "usDJI",   market: "us" },
+  { key: "spx",  name: "标普500", tx: "usSPX",     chartCode: "usSPX",   market: "us" },
+  { key: "ndx",  name: "纳斯达克", tx: "usNDX",    chartCode: "usNDX",   market: "us" },
+  { key: "sh",   name: "上证指数", tx: "sh000001", chartCode: "sh000001", market: "cn" },
+  { key: "sz",   name: "深圳综指", tx: "sz399001", chartCode: "sz399001", market: "cn" },
+  { key: "cyb",  name: "创业板综", tx: "sz399006", chartCode: "sz399006", market: "cn" },
+  { key: "kcb",  name: "科创综指", tx: "sh000688", chartCode: "sh000688", market: "cn" },
 ];
 
 window.onload = () => {
@@ -70,7 +71,6 @@ window.onload = () => {
 
   loadData(currentCode);
   refreshWatchMeta();
-
   loadIndices();
   setInterval(loadIndices, 30 * 1000);
 
@@ -79,7 +79,7 @@ window.onload = () => {
   }
 };
 
-// ========== 免费行情工具 ==========
+// ========== 网络工具 ==========
 function viaCorsProxy(url) {
   return "https://corsproxy.io/?" + encodeURIComponent(url);
 }
@@ -117,6 +117,33 @@ async function fetchJsonMaybeProxy(url) {
   throw lastErr || new Error("网络失败");
 }
 
+// ========== 代码规范化 ==========
+function detectMarket(code) {
+  const c = String(code || "").trim();
+  const u = c.toUpperCase();
+  if (u === "BTCUSDT" || u === "BTC") return "crypto";
+  if (/^hf_/i.test(c) || u === "DINIW") return "fut";
+  if (/^(sh|sz)\d{6}$/i.test(c)) return "cn";
+  if (/^\d{6}$/.test(c)) return "cn";
+  return "us";
+}
+
+function normalizeCode(raw) {
+  let code = String(raw || "").trim();
+  if (/^(sh|sz)/i.test(code)) {
+    return code.slice(0, 2).toLowerCase() + code.slice(2);
+  }
+  if (/^us/i.test(code)) {
+    return "us" + code.slice(2).toUpperCase();
+  }
+  if (/^hf_/i.test(code)) return "hf_" + code.slice(3).toUpperCase();
+  code = code.toUpperCase();
+  if (code === "BTC") return "BTCUSDT";
+  if (code === "DINIW") return "DINIW";
+  if (/^\d{1,6}$/.test(code)) code = code.padStart(6, "0");
+  return code;
+}
+
 function toSecid(code) {
   code = String(code).padStart(6, "0");
   if (code.startsWith("6") || code.startsWith("5") || code.startsWith("9")) return "1." + code;
@@ -125,6 +152,10 @@ function toSecid(code) {
 
 function toTxSymbol(code) {
   code = String(code).trim();
+  if (/^(sh|sz)\d{6}$/i.test(code)) return code.toLowerCase();
+  if (/^hf_/i.test(code)) return code;
+  if (/^us/i.test(code)) return "us" + code.slice(2).toUpperCase();
+  if (code.toUpperCase() === "DINIW") return "DINIW";
   if (/^\d{6}$/.test(code)) {
     if (code.startsWith("6") || code.startsWith("5") || code.startsWith("9")) return "sh" + code;
     return "sz" + code;
@@ -132,24 +163,34 @@ function toTxSymbol(code) {
   return "us" + String(code).toUpperCase();
 }
 
-/** 腾讯K线代码：A股 sh/sz；美股 usAAPL.OQ */
 function toTxKlineSymbol(code) {
   code = normalizeCode(code);
+  if (/^(sh|sz)\d{6}$/i.test(code)) return code.toLowerCase();
+  if (/^hf_/i.test(code)) return code;
+  if (code.toUpperCase() === "DINIW") return "DINIW";
+  if (/^us/i.test(code)) {
+    const body = code.slice(2).toUpperCase();
+    if (/^(DJI|SPX|NDX|IXIC|COMP)$/i.test(body)) return "us" + body;
+    return "us" + body + ".OQ";
+  }
   if (/^\d{6}$/.test(code)) return toTxSymbol(code);
   return "us" + code.toUpperCase() + ".OQ";
 }
 
+// ========== 报价 / K线 ==========
 async function fetchTxQuote(code) {
   const symbol = toTxSymbol(code);
+  // 美元指数等部分品种腾讯可能空，新浪兜底在 loadIndices 处理
   const url = "https://qt.gtimg.cn/q=" + symbol;
   const text = await fetchTextMaybeProxy(url);
   const m = text.match(/="([^"]+)"/);
   if (!m) return null;
   const parts = m[1].split("~");
-  if (parts.length < 33) return null;
+  if (parts.length < 5) return null;
   const name = parts[1] || code;
   const price = parseFloat(parts[3]);
-  const chg = parseFloat(parts[32]);
+  let chg = parseFloat(parts[32]);
+  if (isNaN(chg) && parts.length > 31) chg = parseFloat(parts[31]);
   return {
     name,
     price: isNaN(price) ? null : price,
@@ -157,10 +198,41 @@ async function fetchTxQuote(code) {
   };
 }
 
-/**
- * 腾讯日K（A股+美股）
- * 行格式: [日期, 开, 收, 高, 低, 量]
- */
+/** 新浪期货/外汇报价（黄金 hf_GC、原油 hf_CL、美元指数 DINIW） */
+async function fetchSinaQuote(symbol) {
+  const url = "https://hq.sinajs.cn/list=" + symbol;
+  const text = await fetchTextMaybeProxy(url);
+  // var hq_str_hf_GC="黄金,开,高,低,现价,...,涨跌幅..."
+  const m = text.match(/="([^"]*)"/);
+  if (!m || !m[1]) return null;
+  const p = m[1].split(",");
+  if (p.length < 5) return null;
+  // 期货常见：名称,未知,开盘,最高,最低,现价,...
+  // DINIW: 略有不同
+  let name = p[0] || symbol;
+  let price = null;
+  let chg = null;
+  if (symbol.toUpperCase() === "DINIW") {
+    // 美元指数：现价多在 p[1] 或 p[8]
+    price = parseFloat(p[1]) || parseFloat(p[8]);
+    const prev = parseFloat(p[3]) || parseFloat(p[2]);
+    if (price && prev) chg = ((price - prev) / prev) * 100;
+  } else {
+    // hf_ 系列：p[0]名 p[2]开 p[3]高 p[4]低 p[5]? 现价位置因源而异
+    price = parseFloat(p[8]) || parseFloat(p[5]) || parseFloat(p[1]);
+    const open = parseFloat(p[2]) || parseFloat(p[3]);
+    if (price && open) chg = ((price - open) / open) * 100;
+    // 部分源最后字段是涨跌幅
+    const last = parseFloat(p[p.length - 1]);
+    if (!isNaN(last) && Math.abs(last) < 50) chg = last;
+  }
+  return {
+    name,
+    price: isNaN(price) ? null : price,
+    changePercent: isNaN(chg) ? null : chg,
+  };
+}
+
 async function fetchTxKlines(code, limit = 180) {
   const sym = toTxKlineSymbol(code);
   const count = Math.min(Math.max(limit, 30), 640);
@@ -169,27 +241,21 @@ async function fetchTxKlines(code, limit = 180) {
     "https://ifzq.gtimg.cn/appstock/app/fqkline/get?param=",
     "https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=",
   ];
-
   let lastErr = null;
   for (const base of hosts) {
     try {
       const json = await fetchJsonMaybeProxy(base + param);
       if (!json || !json.data) throw new Error("腾讯无 data");
-
       const keys = Object.keys(json.data);
       if (!keys.length) throw new Error("腾讯 data 空");
       const block = json.data[keys[0]];
-      if (!block) throw new Error("腾讯 block 空");
-
-      const raw = block.qfqday || block.day || block.hfqday || [];
-      if (!raw.length) throw new Error("腾讯无K线数组");
-
+      const raw = (block && (block.qfqday || block.day || block.hfqday)) || [];
+      if (!raw.length) throw new Error("腾讯无K线");
       let name = code;
       try {
-        const qtKey = block.qt && (block.qt[keys[0]] || block.qt[Object.keys(block.qt || {})[0]]);
-        if (qtKey && qtKey[1]) name = qtKey[1];
+        const qt = block.qt && (block.qt[keys[0]] || block.qt[Object.keys(block.qt || {})[0]]);
+        if (qt && qt[1]) name = qt[1];
       } catch (e) {}
-
       const klines = raw
         .map((row) => ({
           time: row[0],
@@ -200,7 +266,6 @@ async function fetchTxKlines(code, limit = 180) {
           volume: +row[5] || 0,
         }))
         .filter((k) => k.time && !isNaN(k.close));
-
       if (klines.length < 30) throw new Error("腾讯K线不足");
       return { ok: true, name, klines: klines.slice(-limit) };
     } catch (e) {
@@ -213,18 +278,20 @@ async function fetchTxKlines(code, limit = 180) {
 
 async function fetchCnKlinesEastmoney(code, limit = 180) {
   const secid = toSecid(code);
+  return fetchCnKlinesEastmoneyBySecid(secid, code, limit);
+}
+
+async function fetchCnKlinesEastmoneyBySecid(secid, name, limit = 180) {
   const url =
     "https://push2his.eastmoney.com/api/qt/stock/kline/get" +
     "?secid=" + encodeURIComponent(secid) +
     "&fields1=f1,f2,f3,f4,f5,f6" +
     "&fields2=f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61" +
     "&klt=101&fqt=1&end=20500101&lmt=" + limit;
-
   const json = await fetchJsonMaybeProxy(url);
-  const name = (json && json.data && json.data.name) || code;
+  const nm = (json && json.data && json.data.name) || name;
   const raw = (json && json.data && json.data.klines) || [];
   if (!raw.length) throw new Error("东财无K线数据");
-
   const klines = raw
     .map((line) => {
       const p = String(line).split(",");
@@ -238,9 +305,33 @@ async function fetchCnKlinesEastmoney(code, limit = 180) {
       };
     })
     .filter((k) => k.time && !isNaN(k.close));
+  if (klines.length < 30) throw new Error("K线不足");
+  return { ok: true, name: nm, klines };
+}
 
-  if (klines.length < 30) throw new Error("A股K线不足");
-  return { ok: true, name, klines };
+async function fetchBtcKlines(limit = 180) {
+  const url =
+    "https://api.binance.com/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=" +
+    Math.min(limit, 500);
+  const res = await fetch(url, { cache: "no-store" });
+  if (!res.ok) throw new Error("Binance HTTP " + res.status);
+  const arr = await res.json();
+  const klines = arr.map((r) => {
+    const d = new Date(r[0]);
+    const y = d.getUTCFullYear();
+    const m = String(d.getUTCMonth() + 1).padStart(2, "0");
+    const day = String(d.getUTCDate()).padStart(2, "0");
+    return {
+      time: y + "-" + m + "-" + day,
+      open: +r[1],
+      high: +r[2],
+      low: +r[3],
+      close: +r[4],
+      volume: +r[5] || 0,
+    };
+  });
+  if (klines.length < 30) throw new Error("BTC K线不足");
+  return { ok: true, name: "BTC", klines };
 }
 
 async function fetchUsKlinesFinnhub(code, limit = 180) {
@@ -251,12 +342,10 @@ async function fetchUsKlinesFinnhub(code, limit = 180) {
     "https://finnhub.io/api/v1/stock/candle?symbol=" + encodeURIComponent(code) +
     "&resolution=D&from=" + from + "&to=" + to +
     "&token=" + encodeURIComponent(FINNHUB_TOKEN);
-
   const res = await fetch(url, { cache: "no-store" });
   if (!res.ok) throw new Error("Finnhub HTTP " + res.status);
   const j = await res.json();
   if (j.s !== "ok" || !j.t || !j.t.length) throw new Error("Finnhub 无数据");
-
   const klines = [];
   for (let i = 0; i < j.t.length; i++) {
     if (j.c[i] == null) continue;
@@ -277,10 +366,13 @@ async function fetchUsKlinesFinnhub(code, limit = 180) {
   return { ok: true, name: code, klines: klines.slice(-limit) };
 }
 
-/** 统一：腾讯优先 → A股东财 / 美股Finnhub */
 async function fetchKlinesDirect(code, limit = 180) {
   code = normalizeCode(code);
   const market = detectMarket(code);
+
+  if (market === "crypto" || code === "BTCUSDT") {
+    return fetchBtcKlines(limit);
+  }
 
   try {
     return await fetchTxKlines(code, limit);
@@ -289,16 +381,23 @@ async function fetchKlinesDirect(code, limit = 180) {
   }
 
   if (market === "cn") {
+    if (/^(sh|sz)\d{6}$/i.test(code)) {
+      const num = code.slice(2);
+      const secid = code.toLowerCase().startsWith("sh") ? "1." + num : "0." + num;
+      return fetchCnKlinesEastmoneyBySecid(secid, code, limit);
+    }
     return fetchCnKlinesEastmoney(code, limit);
   }
-  if (FINNHUB_TOKEN) {
+
+  if (FINNHUB_TOKEN && market === "us") {
     try {
-      return await fetchUsKlinesFinnhub(code, limit);
+      const sym = code.replace(/^us/i, "").replace(/\.OQ$/i, "");
+      return await fetchUsKlinesFinnhub(sym, limit);
     } catch (e) {
       console.warn("Finnhub 失败", e);
     }
   }
-  throw new Error("美股行情源全部失败（可填 FINNHUB_TOKEN）");
+  throw new Error("行情源全部失败");
 }
 
 // ========== 市场概览 ==========
@@ -320,10 +419,13 @@ function renderIndexCards(dataMap) {
     }
     const card = document.createElement("div");
     card.className = "idx-card";
+    card.style.cursor = "pointer";
+    card.title = "点击查看 " + item.name + " 走势";
     card.innerHTML =
       '<div class="idx-name">' + item.name + "</div>" +
       '<div class="idx-price">' + priceText + "</div>" +
       '<div class="idx-chg ' + cls + '">' + chgText + "</div>";
+    card.onclick = () => openIndexChart(item);
     grid.appendChild(card);
   });
   const t = document.getElementById("idxUpdateTime");
@@ -333,9 +435,23 @@ function renderIndexCards(dataMap) {
   }
 }
 
+function openIndexChart(item) {
+  if (!item || !item.chartCode) return;
+  currentCode = item.chartCode;
+  if (item.market === "cn") switchValMarket("cn", false);
+  else switchValMarket("us", false);
+  const vq = document.getElementById("val-query");
+  if (vq) vq.value = item.chartCode;
+  loadData(item.chartCode);
+  if (window.matchMedia("(max-width: 960px)").matches) {
+    switchMobileTab("chart");
+  }
+}
+
 async function loadIndices() {
   const map = {};
 
+  // BTC
   try {
     const res = await fetch("https://api.binance.com/api/v3/ticker/24hr?symbol=BTCUSDT", { cache: "no-store" });
     if (res.ok) {
@@ -349,33 +465,61 @@ async function loadIndices() {
     console.warn("BTC失败", e);
   }
 
+  // 腾讯：股指
   try {
-    const codes = INDEX_LIST.filter((i) => i.tx).map((i) => i.tx).join(",");
-    const url = "https://qt.gtimg.cn/q=" + codes;
-    const text = await fetchTextMaybeProxy(url);
-    const lines = text.split(";");
-    lines.forEach((line) => {
-      if (!line.includes('="')) return;
-      const m = line.match(/v_([^=]+)="([^"]+)"/);
-      if (!m) return;
-      const symbol = m[1];
-      const parts = m[2].split("~");
-      if (parts.length < 33) return;
-      const price = parseFloat(parts[3]);
-      const chg = parseFloat(parts[32]);
-      const item = INDEX_LIST.find((i) => i.tx === symbol);
-      if (item && !isNaN(price)) {
-        map[item.key] = { price, chg: isNaN(chg) ? null : chg };
-      }
-    });
+    const codes = INDEX_LIST.filter((i) => i.tx && !/^hf_/i.test(i.tx) && i.tx !== "DINIW")
+      .map((i) => i.tx)
+      .join(",");
+    if (codes) {
+      const text = await fetchTextMaybeProxy("https://qt.gtimg.cn/q=" + codes);
+      text.split(";").forEach((line) => {
+        if (!line.includes('="')) return;
+        const m = line.match(/v_([^=]+)="([^"]+)"/);
+        if (!m) return;
+        const symbol = m[1];
+        const parts = m[2].split("~");
+        if (parts.length < 5) return;
+        const price = parseFloat(parts[3]);
+        let chg = parseFloat(parts[32]);
+        if (isNaN(chg)) chg = parseFloat(parts[31]);
+        const item = INDEX_LIST.find((i) => i.tx === symbol);
+        if (item && !isNaN(price)) {
+          map[item.key] = { price, chg: isNaN(chg) ? null : chg };
+        }
+      });
+    }
   } catch (e) {
     console.warn("腾讯指数失败", e);
+  }
+
+  // 新浪：黄金 / 原油 / 美元指数
+  const sinaItems = INDEX_LIST.filter((i) => i.tx && (/^hf_/i.test(i.tx) || i.tx === "DINIW"));
+  await Promise.all(
+    sinaItems.map(async (item) => {
+      try {
+        const q = await fetchSinaQuote(item.tx);
+        if (q && q.price != null) {
+          map[item.key] = { price: q.price, chg: q.changePercent };
+        }
+      } catch (e) {
+        console.warn("新浪 " + item.tx + " 失败", e);
+      }
+    })
+  );
+
+  // 腾讯再试黄金原油（部分环境可用）
+  for (const item of sinaItems) {
+    if (map[item.key]) continue;
+    try {
+      const q = await fetchTxQuote(item.tx);
+      if (q && q.price != null) map[item.key] = { price: q.price, chg: q.changePercent };
+    } catch (e) {}
   }
 
   renderIndexCards(map);
 }
 
-// ========== 原有功能 ==========
+// ========== 账号 / 自选 ==========
 function isLoggedIn() {
   return !!(valUser && (valUser.token || valUser.phone));
 }
@@ -409,15 +553,6 @@ function switchMobileTab(tab) {
   }
 
   if (tab === "chart") setTimeout(resizeCharts, 50);
-}
-
-function detectMarket(code) {
-  return /^\d{6}$/.test(String(code).trim()) ? "cn" : "us";
-}
-function normalizeCode(raw) {
-  let code = String(raw || "").trim().toUpperCase();
-  if (/^\d{1,6}$/.test(code)) code = code.padStart(6, "0");
-  return code;
 }
 
 function loadWatchlist() {
@@ -507,7 +642,6 @@ async function refreshWatchMeta() {
           return;
         }
       } catch (e) {}
-
       const data = await fetchKlinesDirect(code, 5);
       if (!data.klines || !data.klines.length) return;
       const last = data.klines[data.klines.length - 1];
@@ -573,7 +707,7 @@ function removeStock(code) {
 function switchStock(code) {
   currentCode = code;
   renderWatchlist();
-  switchValMarket(detectMarket(code), false);
+  switchValMarket(detectMarket(code) === "cn" ? "cn" : "us", false);
   const vq = document.getElementById("val-query");
   if (vq) vq.value = code;
   loadData(code);
@@ -751,7 +885,6 @@ async function loadData(code) {
   } catch (err) {
     console.error(err);
     const errMsg = "加载失败：" + err.message;
-
     if (window.matchMedia("(max-width: 960px)").matches) {
       const isChartPage = document.getElementById("panelChart").classList.contains("m-show");
       status.textContent = isChartPage ? errMsg : "";
@@ -874,13 +1007,13 @@ function calcKDJ(klines, n) {
 }
 
 function switchValMarket(m, clear = true) {
-  valMarket = m;
+  valMarket = m === "cn" ? "cn" : "us";
   document.querySelectorAll(".market-btn").forEach((b) => {
-    b.classList.toggle("active", b.dataset.market === m);
+    b.classList.toggle("active", b.dataset.market === valMarket);
   });
   const input = document.getElementById("val-query");
   if (!input) return;
-  input.placeholder = m === "us" ? "美股如 AAPL" : "A股如 600600";
+  input.placeholder = valMarket === "us" ? "美股如 AAPL" : "A股如 600600";
   if (clear) {
     input.value = "";
     document.getElementById("val-result").style.display = "none";
