@@ -6,6 +6,15 @@ const MAX_WATCH = 5;
 const SESSION_KEY = "vango-session";
 const PARAMS = { ma: [5, 10, 30], bollMid: 72, bollVar: 72, bollMult: 1.6, kdjN: 50 };
 
+// ===== 免费行情配置 =====
+// 美股优先 Finnhub（官方支持 CORS，免费约 60 次/分钟）。不填则走 Yahoo + CORS 代理
+const FINNHUB_TOKEN = ""; // 例如 "pk_xxxxxxxx"，去 https://finnhub.io 免费注册
+
+// 公共 CORS 代理（仅作兜底；若经常失败可换成自己的 Cloudflare Worker）
+function viaCorsProxy(url) {
+  return "https://corsproxy.io/?" + encodeURIComponent(url);
+}
+
 let chart, volumeChart, kdjChart;
 let candleSeries, maSeries = {};
 let bollMid, bollUp, bollLow, volumeSeries, kSeries, dSeries, jSeries;
@@ -16,15 +25,16 @@ let valMarket = "us";
 let valUser = null;
 let syncing = false;
 
+// ===== 市场概览指数配置 =====
 const INDEX_LIST = [
-  { key: "btc", name: "BTC" },
-  { key: "dji", name: "道琼斯", yahoo: "^DJI" },
-  { key: "spx", name: "标普500", yahoo: "^GSPC" },
-  { key: "ndx", name: "纳斯达克", yahoo: "^IXIC" },
-  { key: "sh",  name: "上证指数", tx: "s_sh000001" },
-  { key: "sz",  name: "深圳综指", tx: "s_sz399106" },
-  { key: "cyb", name: "创业板综指", tx: "s_sz399102" },
-  { key: "kcb", name: "科创综指", tx: "s_sh000680" },
+  { key: "btc",  name: "BTC",       tx: null },
+  { key: "dji",  name: "道琼斯",    tx: "usDJI" },
+  { key: "spx",  name: "标普500",   tx: "usSPX" },
+  { key: "ndx",  name: "纳斯达克",  tx: "usNDX" },
+  { key: "sh",   name: "上证指数",  tx: "sh000001" },
+  { key: "sz",   name: "深圳综指",  tx: "sz399001" },
+  { key: "cyb",  name: "创业板综指", tx: "sz399006" },
+  { key: "kcb",  name: "科创综指",  tx: "sh000688" },
 ];
 
 window.onload = () => {
@@ -75,80 +85,181 @@ window.onload = () => {
   }
 };
 
-async function fetchBTC() {
-  try {
-    const res = await fetch(
-      "https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd&include_24hr_change=true",
-      { cache: "no-store" }
-    );
-    const data = await res.json();
-    return { price: data.bitcoin.usd, chg: data.bitcoin.usd_24h_change };
-  } catch (e) {
-    try {
-      const res = await fetch("https://api.binance.com/api/v3/ticker/24hr?symbol=BTCUSDT", { cache: "no-store" });
-      const data = await res.json();
-      return { price: parseFloat(data.lastPrice), chg: parseFloat(data.priceChangePercent) };
-    } catch (e2) {
-      try {
-        const res = await fetch("https://api.coinbase.com/v2/prices/BTC-USD/spot", { cache: "no-store" });
-        const data = await res.json();
-        return { price: parseFloat(data.data.amount), chg: null };
-      } catch (e3) {
-        return null;
-      }
-    }
-  }
+// ========== 免费行情：工具 ==========
+function toSecid(code) {
+  code = String(code).padStart(6, "0");
+  // 沪：6/5/9 开头；深/北等：0/3/2/4/8 等
+  if (code.startsWith("6") || code.startsWith("5") || code.startsWith("9")) return "1." + code;
+  return "0." + code;
 }
 
-async function fetchUSIndex(symbol) {
+function toTxSymbol(code) {
+  code = String(code).trim();
+  if (/^\d{6}$/.test(code)) {
+    if (code.startsWith("6") || code.startsWith("5") || code.startsWith("9")) return "sh" + code;
+    return "sz" + code;
+  }
+  return "us" + String(code).toUpperCase();
+}
+
+async function fetchTextMaybeProxy(url) {
   try {
-    const url =
-      "https://proxy.cors.dev/https://query1.finance.yahoo.com/v8/finance/chart/" +
-      encodeURIComponent(symbol) +
-      "?range=1d&interval=1d";
     const res = await fetch(url, { cache: "no-store" });
-    const data = await res.json();
-    const meta = data.chart.result[0].meta;
-    const price = meta.regularMarketPrice;
-    const prev = meta.chartPreviousClose || meta.previousClose;
-    const chg = ((price - prev) / prev) * 100;
-    return { price, chg };
-  } catch (e) {
-    return null;
-  }
+    if (res.ok) return await res.text();
+  } catch (e) {}
+  const res2 = await fetch(viaCorsProxy(url), { cache: "no-store" });
+  if (!res2.ok) throw new Error("HTTP " + res2.status);
+  return await res2.text();
 }
 
-async function fetchCNIndices() {
-  const codes = INDEX_LIST.filter((i) => i.tx).map((i) => i.tx);
-  const results = {};
+async function fetchJsonMaybeProxy(url) {
   try {
-    const url = "https://qt.gtimg.cn/q=" + codes.join(",");
-    let text = "";
-    try {
-      const res = await fetch(url, { mode: "cors", cache: "no-store" });
-      text = await res.text();
-    } catch (e) {
-      const proxyUrl = "https://api.allorigins.win/raw?url=" + encodeURIComponent(url);
-      const res = await fetch(proxyUrl, { cache: "no-store" });
-      text = await res.text();
-    }
-    codes.forEach((code) => {
-      const reg = new RegExp("v_" + code + '="([^"]+)"');
-      const match = text.match(reg);
-      if (match) {
-        const parts = match[1].split("~");
-        results[code] = {
-          price: parseFloat(parts[3]),
-          chg: parseFloat(parts[5]),
-        };
-      }
-    });
-  } catch (e) {
-    console.warn("A股指数获取失败", e);
-  }
-  return results;
+    const res = await fetch(url, { cache: "no-store" });
+    if (res.ok) return await res.json();
+  } catch (e) {}
+  const res2 = await fetch(viaCorsProxy(url), { cache: "no-store" });
+  if (!res2.ok) throw new Error("HTTP " + res2.status);
+  return await res2.json();
 }
 
+/** 腾讯快照：名称 + 现价 + 涨跌幅% */
+async function fetchTxQuote(code) {
+  const symbol = toTxSymbol(code);
+  const url = "https://qt.gtimg.cn/q=" + symbol;
+  const text = await fetchTextMaybeProxy(url);
+  const m = text.match(/="([^"]+)"/);
+  if (!m) return null;
+  const parts = m[1].split("~");
+  if (parts.length < 33) return null;
+  const name = parts[1] || code;
+  const price = parseFloat(parts[3]);
+  const chg = parseFloat(parts[32]);
+  return {
+    name,
+    price: isNaN(price) ? null : price,
+    changePercent: isNaN(chg) ? null : chg,
+  };
+}
+
+/** A股日K：东方财富前复权 */
+async function fetchCnKlinesEastmoney(code, limit = 180) {
+  const secid = toSecid(code);
+  const url =
+    "https://push2his.eastmoney.com/api/qt/stock/kline/get" +
+    "?secid=" + encodeURIComponent(secid) +
+    "&fields1=f1,f2,f3,f4,f5,f6" +
+    "&fields2=f51,f52,f53,f54,f55,f56,f57,f58,f59,f60,f61" +
+    "&klt=101&fqt=1&end=20500101&lmt=" + limit;
+
+  const json = await fetchJsonMaybeProxy(url);
+  const name = (json && json.data && json.data.name) || code;
+  const raw = (json && json.data && json.data.klines) || [];
+  if (!raw.length) throw new Error("东财无K线数据");
+
+  const klines = raw.map((line) => {
+    const p = String(line).split(",");
+    // 日期,开,收,高,低,量,...
+    return {
+      time: p[0],
+      open: +p[1],
+      close: +p[2],
+      high: +p[3],
+      low: +p[4],
+      volume: +p[5] || 0,
+    };
+  }).filter((k) => k.time && !isNaN(k.close));
+
+  if (klines.length < 30) throw new Error("A股K线不足");
+  return { ok: true, name, klines };
+}
+
+/** 美股日K：Finnhub */
+async function fetchUsKlinesFinnhub(code, limit = 180) {
+  if (!FINNHUB_TOKEN) throw new Error("no finnhub token");
+  const to = Math.floor(Date.now() / 1000);
+  const from = to - 450 * 24 * 3600;
+  const url =
+    "https://finnhub.io/api/v1/stock/candle?symbol=" + encodeURIComponent(code) +
+    "&resolution=D&from=" + from + "&to=" + to + "&token=" + encodeURIComponent(FINNHUB_TOKEN);
+
+  const res = await fetch(url, { cache: "no-store" });
+  if (!res.ok) throw new Error("Finnhub HTTP " + res.status);
+  const j = await res.json();
+  if (j.s !== "ok" || !j.t || !j.t.length) throw new Error("Finnhub 无数据");
+
+  const klines = [];
+  for (let i = 0; i < j.t.length; i++) {
+    if (j.c[i] == null) continue;
+    const d = new Date(j.t[i] * 1000);
+    const y = d.getUTCFullYear();
+    const m = String(d.getUTCMonth() + 1).padStart(2, "0");
+    const day = String(d.getUTCDate()).padStart(2, "0");
+    klines.push({
+      time: y + "-" + m + "-" + day,
+      open: +j.o[i],
+      high: +j.h[i],
+      low: +j.l[i],
+      close: +j.c[i],
+      volume: +(j.v && j.v[i] != null ? j.v[i] : 0),
+    });
+  }
+  if (klines.length < 30) throw new Error("美股K线不足");
+  return { ok: true, name: code, klines: klines.slice(-limit) };
+}
+
+/** 美股日K：Yahoo（常需 CORS 代理） */
+async function fetchUsKlinesYahoo(code, limit = 180) {
+  const rawUrl =
+    "https://query1.finance.yahoo.com/v8/finance/chart/" + encodeURIComponent(code) +
+    "?interval=1d&range=1y";
+  const json = await fetchJsonMaybeProxy(rawUrl);
+  const r = json && json.chart && json.chart.result && json.chart.result[0];
+  if (!r || !r.timestamp) throw new Error("Yahoo 无数据");
+  const q = (r.indicators && r.indicators.quote && r.indicators.quote[0]) || {};
+  const klines = [];
+  for (let i = 0; i < r.timestamp.length; i++) {
+    if (q.close == null || q.close[i] == null) continue;
+    const d = new Date(r.timestamp[i] * 1000);
+    const y = d.getUTCFullYear();
+    const m = String(d.getUTCMonth() + 1).padStart(2, "0");
+    const day = String(d.getUTCDate()).padStart(2, "0");
+    klines.push({
+      time: y + "-" + m + "-" + day,
+      open: +q.open[i],
+      high: +q.high[i],
+      low: +q.low[i],
+      close: +q.close[i],
+      volume: +(q.volume && q.volume[i] != null ? q.volume[i] : 0),
+    });
+  }
+  if (klines.length < 30) throw new Error("美股K线不足");
+  return {
+    ok: true,
+    name: (r.meta && r.meta.shortName) || code,
+    klines: klines.slice(-limit),
+  };
+}
+
+async function fetchUsKlines(code, limit = 180) {
+  if (FINNHUB_TOKEN) {
+    try {
+      return await fetchUsKlinesFinnhub(code, limit);
+    } catch (e) {
+      console.warn("Finnhub 失败，改 Yahoo", e);
+    }
+  }
+  return fetchUsKlinesYahoo(code, limit);
+}
+
+/** 统一入口：A股东财 / 美股 Finnhub→Yahoo */
+async function fetchKlinesDirect(code, limit = 180) {
+  code = normalizeCode(code);
+  const market = detectMarket(code);
+  if (market === "cn") return fetchCnKlinesEastmoney(code, limit);
+  return fetchUsKlines(code, limit);
+}
+
+// ========== 市场概览核心 ==========
 function renderIndexCards(dataMap) {
   const grid = document.getElementById("idxGrid");
   if (!grid) return;
@@ -157,27 +268,20 @@ function renderIndexCards(dataMap) {
     const d = dataMap[item.key] || {};
     let priceText = "--";
     if (d.price != null && !isNaN(d.price)) {
-      priceText = Number(d.price).toLocaleString(undefined, {
-        maximumFractionDigits: 2,
-      });
+      priceText = Number(d.price).toLocaleString(undefined, { maximumFractionDigits: 2 });
     }
-    let chgText = "--",
-      cls = "flat",
-      cardCls = "flat-card";
+    let chgText = "--", cls = "flat";
     if (d.chg != null && !isNaN(d.chg)) {
       const chg = Number(d.chg);
       chgText = (chg > 0 ? "+" : "") + chg.toFixed(2) + "%";
       cls = chg > 0 ? "up" : chg < 0 ? "down" : "flat";
-      cardCls = chg > 0 ? "up-card" : chg < 0 ? "down-card" : "flat-card";
     }
     const card = document.createElement("div");
-    card.className = "idx-card " + cardCls;
+    card.className = "idx-card";
     card.innerHTML =
       '<div class="idx-name">' + item.name + "</div>" +
-      '<div class="idx-row">' +
-        '<div class="idx-price">' + priceText + "</div>" +
-        '<div class="idx-chg ' + cls + '">' + chgText + "</div>" +
-      "</div>";
+      '<div class="idx-price">' + priceText + "</div>" +
+      '<div class="idx-chg ' + cls + '">' + chgText + "</div>";
     grid.appendChild(card);
   });
   const t = document.getElementById("idxUpdateTime");
@@ -189,25 +293,47 @@ function renderIndexCards(dataMap) {
 
 async function loadIndices() {
   const map = {};
-  const [btc, dji, spx, ndx, cn] = await Promise.all([
-    fetchBTC(),
-    fetchUSIndex("^DJI"),
-    fetchUSIndex("^GSPC"),
-    fetchUSIndex("^IXIC"),
-    fetchCNIndices(),
-  ]);
-  if (btc) map.btc = { price: btc.price, chg: btc.chg };
-  if (dji) map.dji = { price: dji.price, chg: dji.chg };
-  if (spx) map.spx = { price: spx.price, chg: spx.chg };
-  if (ndx) map.ndx = { price: ndx.price, chg: ndx.chg };
-  INDEX_LIST.forEach((item) => {
-    if (item.tx && cn[item.tx]) {
-      map[item.key] = { price: cn[item.tx].price, chg: cn[item.tx].chg };
+
+  try {
+    const res = await fetch("https://api.binance.com/api/v3/ticker/24hr?symbol=BTCUSDT", { cache: "no-store" });
+    if (res.ok) {
+      const btc = await res.json();
+      map.btc = {
+        price: parseFloat(btc.lastPrice),
+        chg: parseFloat(btc.priceChangePercent),
+      };
     }
-  });
+  } catch (e) {
+    console.warn("BTC失败", e);
+  }
+
+  try {
+    const codes = INDEX_LIST.filter((i) => i.tx).map((i) => i.tx).join(",");
+    const url = "https://qt.gtimg.cn/q=" + codes;
+    const text = await fetchTextMaybeProxy(url);
+    const lines = text.split(";");
+    lines.forEach((line) => {
+      if (!line.includes('="')) return;
+      const m = line.match(/v_([^=]+)="([^"]+)"/);
+      if (!m) return;
+      const symbol = m[1];
+      const parts = m[2].split("~");
+      if (parts.length < 33) return;
+      const price = parseFloat(parts[3]);
+      const chg = parseFloat(parts[32]);
+      const item = INDEX_LIST.find((i) => i.tx === symbol);
+      if (item && !isNaN(price)) {
+        map[item.key] = { price, chg: isNaN(chg) ? null : chg };
+      }
+    });
+  } catch (e) {
+    console.warn("腾讯指数失败", e);
+  }
+
   renderIndexCards(map);
 }
 
+// ========== 原有功能 ==========
 function isLoggedIn() {
   return !!(valUser && (valUser.token || valUser.phone));
 }
@@ -329,16 +455,25 @@ function renderWatchlist() {
 async function refreshWatchMeta() {
   const tasks = watchlist.map(async (code) => {
     try {
-      const market = detectMarket(code);
-      const url = API_BASE + "/kline?code=" + encodeURIComponent(code) + "&market=" + market + "&period=day&limit=5&t=" + Date.now();
-      const res = await fetch(url, { cache: "no-store" });
-      if (!res.ok) return;
-      const data = await res.json();
-      if (!data.ok || !data.klines || !data.klines.length) return;
+      // 优先腾讯快照（免费、轻量）
+      try {
+        const q = await fetchTxQuote(code);
+        if (q && (q.name || q.changePercent != null)) {
+          watchMeta[code] = {
+            name: q.name || code,
+            changePercent: q.changePercent != null ? String(q.changePercent) : "",
+          };
+          return;
+        }
+      } catch (e) {}
+
+      // 回退：最近几根K线算涨跌
+      const data = await fetchKlinesDirect(code, 5);
+      if (!data.klines || !data.klines.length) return;
       const last = data.klines[data.klines.length - 1];
       const prev = data.klines[data.klines.length - 2];
-      let chg = last.changePercent;
-      if (chg == null && prev) chg = (((+last.close - +prev.close) / +prev.close) * 100).toFixed(2);
+      let chg = null;
+      if (prev) chg = (((+last.close - +prev.close) / +prev.close) * 100).toFixed(2);
       watchMeta[code] = {
         name: data.name || code,
         changePercent: chg != null ? String(chg) : "",
@@ -516,7 +651,6 @@ async function loadData(code) {
     return;
   }
   currentCode = code;
-  const market = detectMarket(code);
   const status = document.getElementById("status");
   const signalsDiv = document.getElementById("signals");
 
@@ -529,10 +663,8 @@ async function loadData(code) {
   }
 
   try {
-    const url = API_BASE + "/kline?code=" + encodeURIComponent(code) + "&market=" + market + "&period=day&limit=180&t=" + Date.now();
-    const res = await fetch(url, { cache: "no-store" });
-    if (!res.ok) throw new Error("HTTP " + res.status);
-    const data = await res.json();
+    // ===== 免费直连，不再请求云函数 /kline =====
+    const data = await fetchKlinesDirect(code, 180);
     if (!data.ok || !data.klines || data.klines.length < 30)
       throw new Error(data.message || "K线不足");
 
@@ -567,7 +699,7 @@ async function loadData(code) {
     const changeClass = changeVal > 0 ? "up" : changeVal < 0 ? "down" : "flat";
     const changeText = (changeVal > 0 ? "+" : "") + changeVal.toFixed(2) + "%";
 
-    status.innerHTML = `<b>${data.name || code}</b> &nbsp; 现价:<b>${last.close}</b> &nbsp; 涨跌:<span class="${changeClass}">${changeText}</span>`;
+    status.innerHTML = "<b>" + (data.name || code) + "</b> &nbsp; 现价:<b>" + last.close + "</b> &nbsp; 涨跌:<span class=\"" + changeClass + "\">" + changeText + "</span>";
 
     const signals = generateSignals(klines, ind);
     signalsDiv.textContent = signals.length ? "【信号】" + signals.join(" | ") : "暂无明显信号";
@@ -580,13 +712,14 @@ async function loadData(code) {
   } catch (err) {
     console.error(err);
     const errMsg = "加载失败：" + err.message;
+
     if (window.matchMedia("(max-width: 960px)").matches) {
       const isChartPage = document.getElementById("panelChart").classList.contains("m-show");
       status.textContent = isChartPage ? errMsg : "";
     } else {
       status.textContent = errMsg;
     }
-    signalsDiv.textContent = "请检查网络或云函数";
+    signalsDiv.textContent = "请检查网络或行情源（CORS/代理）";
   }
 }
 
