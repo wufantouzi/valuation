@@ -6,6 +6,23 @@ const MAX_WATCH = 5;
 const SESSION_KEY = "vango-session";
 const PARAMS = { ma: [5, 10, 30], bollMid: 72, bollVar: 72, bollMult: 1.6, kdjN: 50 };
 
+
+async function loadStats() {
+  try {
+    const res = await fetch(API_BASE + "/stats", { cache: "no-store" });
+    const data = await res.json();
+    if (data && data.ok) {
+      const el = document.getElementById("stat-query");
+      if (el) el.textContent = data.queryCount || 0;
+    }
+  } catch (e) {}
+}
+
+
+
+
+
+
 let chart, volumeChart, kdjChart;
 let candleSeries, maSeries = {};
 let bollMid, bollUp, bollLow, volumeSeries, kSeries, dSeries, jSeries;
@@ -69,6 +86,7 @@ window.onload = () => {
 
   loadIndices();
   setInterval(loadIndices, 30 * 1000);
+   loadStats();   // ← 只加这一行
 
   if (window.matchMedia("(max-width: 960px)").matches) {
     switchMobileTab("val");
