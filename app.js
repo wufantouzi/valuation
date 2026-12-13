@@ -6,7 +6,7 @@ const MAX_WATCH = 20;
 const SESSION_KEY = "vango-session";
 const MA_PERIODS = [5, 10, 30];
 
-
+// 显示查询统计的。。。。
 async function loadStats() {
   try {
     const res = await fetch(API_BASE + "/stats", { cache: "no-store" });
