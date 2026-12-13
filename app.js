@@ -947,6 +947,7 @@ async function doValLogin() {
   }
 }
 
+
 async function doValLookup() {
   const q = document.getElementById("val-query").value.trim();
   const status = document.getElementById("val-status");
@@ -955,45 +956,80 @@ async function doValLookup() {
 
   resultBox.style.display = "none";
   paywall.style.display = "none";
+  paywall.innerHTML = "";
+
   if (!q) {
     status.textContent = "请输入代码或名称";
     return;
   }
+
   status.textContent = "正在查询…";
   const headers = {};
   if (valUser && valUser.token) headers.Authorization = "Bearer " + valUser.token;
+
   try {
-    const res = await fetch(API_BASE + "/lookup?code=" + encodeURIComponent(q) + "&market=" + valMarket + "&t=" + Date.now(), { headers, cache: "no-store" });
+    const res = await fetch(
+      API_BASE + "/lookup?code=" + encodeURIComponent(q) + "&market=" + valMarket + "&t=" + Date.now(),
+      { headers, cache: "no-store" }
+    );
     const data = await res.json();
+
     if (!data.found) {
-      status.textContent = data.message || "未找到";
+      status.textContent = data.message || "未找到该股票";
       return;
     }
+
     const item = data.item;
     const code = item["代码"] || item.code || q;
+
+    // 更新剩余次数
     if (data.trialQueriesLeft != null && valUser) {
       valUser.trialQueriesLeft = data.trialQueriesLeft;
       localStorage.setItem(SESSION_KEY, JSON.stringify(valUser));
       renderValAccount();
     }
+
+    // 尝试获取完整估值
     const rRes = await fetch(
-      API_BASE + "/reveal?code=" + encodeURIComponent(code) + "&market=" + valMarket +
+      API_BASE + "/reveal?code=" + encodeURIComponent(code) +
+      "&market=" + valMarket +
       "&order=MEMBER&phone=" + (valUser ? valUser.phone : "") +
-      "&token=" + (valUser ? valUser.token : "") + "&t=" + Date.now(),
+      "&token=" + (valUser ? valUser.token : "") +
+      "&t=" + Date.now(),
       { headers, cache: "no-store" }
     );
     const rData = await rRes.json();
+
     if (rData.ok && rData.item) {
+      // 有权限，显示完整结果
       status.textContent = "";
       renderValResult(rData.item);
       return;
     }
-    // 需要付费
+
+    // ========== 没有权限，显示开通会员提醒 ==========
     status.textContent = "";
     paywall.style.display = "block";
-    document.getElementById("val-pay-code").textContent = code;
-    document.getElementById("val-pay-name").textContent = item["名称"] || item.name || code;
+    paywall.innerHTML = `
+      <div style="text-align:center; padding: 10px 0;">
+        <div style="font-size:16px; font-weight:700; color:#f0d48a; margin-bottom:8px;">
+          ${item["名称"] || item.name || code}（${code}）
+        </div>
+        <div style="font-size:14px; color:#ff4d4f; margin-bottom:12px; line-height:1.5;">
+          完整估值数据仅限会员查看<br>
+          请开通会员后继续查询
+        </div>
+        <button type="button" class="gold" style="width:100%; padding:12px; font-size:15px;" onclick="openPayModal()">
+          立即开通会员
+        </button>
+        <div style="font-size:12px; color:#888; margin-top:10px;">
+          开通后不限次数查询 A股 + 美股估值
+        </div>
+      </div>
+    `;
+
   } catch (e) {
+    console.error(e);
     status.textContent = "查询失败：" + e.message;
   }
 }
@@ -1001,16 +1037,25 @@ async function doValLookup() {
 function renderValResult(item) {
   const box = document.getElementById("val-result");
   if (!box) return;
+
   box.style.display = "block";
+
+  const name = item["名称"] || item.name || "";
+  const code = item["代码"] || item.code || "";
+
+  // 过滤掉不需要显示的字段
+  const skipKeys = ["代码", "名称", "name", "code", "id"];
+  const fields = Object.keys(item).filter(k => !skipKeys.includes(k));
+
   box.innerHTML = `
-    <div style="font-size:16px;font-weight:700;margin-bottom:8px;">
-      ${item["名称"] || item.name || ""} (${item["代码"] || item.code || ""})
+    <div style="font-size:16px; font-weight:700; margin-bottom:10px; color:#f0d48a;">
+      ${name} (${code})
     </div>
     <div class="val-grid">
-      ${Object.keys(item).filter(k => !["代码","名称","name","code"].includes(k)).slice(0, 12).map(k => `
+      ${fields.map(k => `
         <div class="val-cell">
           <div class="k">${k}</div>
-          <div class="v">${item[k]}</div>
+          <div class="v">${item[k] ?? "--"}</div>
         </div>
       `).join("")}
     </div>
