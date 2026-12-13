@@ -6,6 +6,23 @@ const MAX_WATCH = 20;
 const SESSION_KEY = "vango-session";
 const MA_PERIODS = [5, 10, 30];
 
+
+async function loadStats() {
+  try {
+    const res = await fetch(API_BASE + "/stats", { cache: "no-store" });
+    const data = await res.json();
+    if (data && data.ok) {
+      const el = document.getElementById("stat-query");
+      if (el) el.textContent = data.queryCount || 0;
+    }
+  } catch (e) {}
+}
+
+
+
+
+
+
 let chart, volumeChart, kdjChart;
 let candleSeries, maSeries = {};
 let bollMid, bollUp, bollLow, volumeSeries, kSeries, dSeries, jSeries;
