@@ -797,12 +797,6 @@ function generateSignals(klines, ind) {
 
   return signals;
 }
-直接复制上面整个函数替换原来的即可。
-
-
-
-
-
 
 
 
