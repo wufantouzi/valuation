@@ -2,7 +2,7 @@ const API_BASE = "https://vango-member-hhjebqnncv.cn-hangzhou.fcapp.run";
 const DEFAULT_CODE = "600600";
 const DEFAULT_US_CODE = "AAPL";
 const DEFAULT_WATCHLIST = [DEFAULT_CODE, DEFAULT_US_CODE];
-const MAX_WATCH = 5;
+const MAX_WATCH = 20;   // ← 已改为20只
 const SESSION_KEY = "vango-session";
 const PARAMS = { ma: [5, 10, 30], bollMid: 72, bollVar: 72, bollMult: 1.6, kdjN: 50 };
 
@@ -393,22 +393,25 @@ function loadWatchlist() {
   } catch (e) {
     watchlist = [...DEFAULT_WATCHLIST];
   }
-  if (!isMember()) {
-    watchlist = [...DEFAULT_WATCHLIST];
-    if (!watchlist.includes(currentCode)) currentCode = DEFAULT_US_CODE;
-    saveWatchlist();
-    return;
-  }
+
+  // 限制最大数量
   if (watchlist.length > MAX_WATCH) {
     watchlist = watchlist.slice(0, MAX_WATCH);
     saveWatchlist();
   }
+
+  // 如果为空，给默认
   if (!watchlist.length) {
     watchlist = [...DEFAULT_WATCHLIST];
     saveWatchlist();
   }
-  if (!watchlist.includes(currentCode)) currentCode = watchlist[0];
+
+  // 保证当前代码在列表里
+  if (!watchlist.includes(currentCode)) {
+    currentCode = watchlist[0];
+  }
 }
+
 function saveWatchlist() {
   localStorage.setItem("stock_watchlist", JSON.stringify(watchlist));
 }
@@ -442,7 +445,7 @@ function renderWatchlist() {
     const rm = document.createElement("span");
     rm.className = "remove";
     rm.textContent = "×";
-    rm.style.visibility = isMember() ? "visible" : "hidden";
+    rm.style.visibility = "visible";   // 未登录也能删除
     rm.onclick = (e) => {
       e.stopPropagation();
       removeStock(code);
@@ -481,49 +484,40 @@ async function refreshWatchMeta() {
 }
 
 function onAddClick() {
-  if (!isLoggedIn()) {
-    document.getElementById("status").textContent = "请先登录后再操作自选";
-    showLogin();
-    return;
-  }
-  if (!isMember()) {
-    document.getElementById("status").textContent = "仅会员可管理自选，请开通会员";
-    if (typeof openPayModal === "function") openPayModal();
-    return;
-  }
   const code = normalizeCode(document.getElementById("codeInput").value);
-  if (code) {
-    if (watchlist.includes(code)) {
-      switchStock(code);
-    } else if (watchlist.length >= MAX_WATCH) {
-      document.getElementById("status").textContent = "自选最多" + MAX_WATCH + "只，请先删除";
-    } else {
-      watchlist.unshift(code);
-      saveWatchlist();
-      document.getElementById("codeInput").value = "";
-      refreshWatchMeta();
-      renderWatchlist();
-      document.getElementById("status").textContent = "已添加 " + code + " 到自选";
-    }
+  if (!code) return;
+
+  if (watchlist.includes(code)) {
+    switchStock(code);
+    document.getElementById("status").textContent = code + " 已在自选中";
+  } else if (watchlist.length >= MAX_WATCH) {
+    document.getElementById("status").textContent = `自选最多 ${MAX_WATCH} 只，请先删除`;
+  } else {
+    watchlist.unshift(code);
+    saveWatchlist();
+    document.getElementById("codeInput").value = "";
+    refreshWatchMeta();
+    renderWatchlist();
+    document.getElementById("status").textContent = "已添加 " + code + " 到自选";
   }
+
   if (window.matchMedia("(max-width: 960px)").matches) {
     switchMobileTab("watch");
   }
 }
 
 function removeStock(code) {
-  if (!isMember()) {
-    document.getElementById("status").textContent = "非会员不可修改自选";
-    return;
-  }
   if (watchlist.length <= 1) {
-    document.getElementById("status").textContent = "至少保留1只";
+    document.getElementById("status").textContent = "至少保留 1 只";
     return;
   }
   watchlist = watchlist.filter((c) => c !== code);
   saveWatchlist();
   renderWatchlist();
-  if (currentCode === code && watchlist.length) switchStock(watchlist[0]);
+  if (currentCode === code && watchlist.length) {
+    switchStock(watchlist[0]);
+  }
+  document.getElementById("status").textContent = "已删除 " + code;
 }
 
 function switchStock(code) {
@@ -864,7 +858,7 @@ function renderValAccount() {
   const btnOut = document.getElementById("btnLogout");
   const btnOutVal = document.getElementById("btnLogoutVal");
   if (!isLoggedIn()) {
-    if (el) el.textContent = "未登录（仅默认2只）";
+    if (el) el.textContent = "未登录（可添加20只自选）";
     if (st) st.textContent = "未登录";
     if (btnOut) btnOut.style.display = "none";
     if (btnOutVal) btnOutVal.style.display = "none";
@@ -883,16 +877,14 @@ function renderValAccount() {
 function logout() {
   valUser = null;
   localStorage.removeItem(SESSION_KEY);
-  watchlist = [...DEFAULT_WATCHLIST];
-  currentCode = DEFAULT_US_CODE;
-  saveWatchlist();
+  // 退出登录后保留自选股，不再强制清空
   renderValAccount();
   renderWatchlist();
   document.getElementById("val-result").style.display = "none";
   document.getElementById("val-paywall").style.display = "none";
   document.getElementById("val-status").textContent = "已退出登录";
   hideLogin();
-  loadData(DEFAULT_US_CODE);
+  loadData(currentCode);
   refreshWatchMeta();
 }
 
@@ -1010,7 +1002,6 @@ function renderValResult(item) {
   const box = document.getElementById("val-result");
   if (!box) return;
   box.style.display = "block";
-  // 这里保留原来的渲染逻辑（如果你有自定义字段显示，可以继续补充）
   box.innerHTML = `
     <div style="font-size:16px;font-weight:700;margin-bottom:8px;">
       ${item["名称"] || item.name || ""} (${item["代码"] || item.code || ""})
