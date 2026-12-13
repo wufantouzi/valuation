@@ -717,41 +717,99 @@ async function loadData(code) {
   }
 }
 
+
+
+
 function generateSignals(klines, ind) {
   const signals = [];
   if (klines.length < 30) return signals;
+
   const last = klines[klines.length - 1];
   const prev = klines[klines.length - 2];
+
+  // KDJ
   const lastK = ind.kdj.k[ind.kdj.k.length - 1]?.value;
   const prevK = ind.kdj.k[ind.kdj.k.length - 2]?.value;
   const lastD = ind.kdj.d[ind.kdj.d.length - 1]?.value;
   const prevD = ind.kdj.d[ind.kdj.d.length - 2]?.value;
   const lastJ = ind.kdj.j[ind.kdj.j.length - 1]?.value;
+
+  // BOLL
   const lastMid = ind.boll.mid[ind.boll.mid.length - 1]?.value;
-  const lastUp = ind.boll.up[ind.boll.up.length - 1]?.value;
+  const lastUp  = ind.boll.up[ind.boll.up.length - 1]?.value;
   const lastLow = ind.boll.low[ind.boll.low.length - 1]?.value;
-  const ma5 = ind.ma[5]?.[ind.ma[5].length - 1]?.value;
+
+  // 均线
+  const ma5  = ind.ma[5]?.[ind.ma[5].length - 1]?.value;
   const ma10 = ind.ma[10]?.[ind.ma[10].length - 1]?.value;
   const ma30 = ind.ma[30]?.[ind.ma[30].length - 1]?.value;
 
-  if (last.close >= lastUp) signals.push("触及BOLL上轨");
-  if (last.close <= lastLow) signals.push("触及BOLL下轨");
+  // ========== 原有信号 ==========
+  if (last.close >= lastUp)   signals.push("触及BOLL上轨");
+  if (last.close <= lastLow)  signals.push("触及BOLL下轨");
   if (prev.close < lastMid && last.close > lastMid) signals.push("突破BOLL中轨");
+
   if (prevK < prevD && lastK > lastD) signals.push("KDJ金叉");
   if (prevK > prevD && lastK < lastD) signals.push("KDJ死叉");
   if (lastJ > 100) signals.push("KDJ超买");
-  if (lastJ < 0) signals.push("KDJ超卖");
+  if (lastJ < 0)   signals.push("KDJ超卖");
+
   if (lastK != null && lastJ != null) {
     if (lastJ > lastD) signals.push("kdj多头");
     else if (lastJ < lastD) signals.push("kdj空头");
   }
+
   if (ma5 != null && ma10 != null && ma30 != null) {
-    if (ma5 > ma10 && ma10 > ma30) signals.push("均线多头");
+    if (ma5 > ma10 && ma10 > ma30)      signals.push("均线多头");
     else if (ma5 < ma10 && ma10 > ma30) signals.push("均线短空头");
     else if (ma5 < ma10 && ma10 < ma30) signals.push("均线压制空");
   }
+
+  // ========== 新增信号 ==========
+
+  // 1. 均线中空头：ma10 < ma5 且 ma10 < ma30
+  if (ma5 != null && ma10 != null && ma30 != null) {
+    if (ma10 < ma5 && ma10 < ma30) {
+      signals.push("均线中空头");
+    }
+  }
+
+  // 2. boll下破中轨线位下轨，空头：股价 < 中轨 且 股价 > 下轨
+  if (lastMid != null && lastLow != null) {
+    if (last.close < lastMid && last.close > lastLow) {
+      signals.push("boll下破中轨线位下轨，空头");
+    }
+  }
+
+  // 3. boll上破中轨线位上轨，多头：股价 > 中轨 且 股价 < 上轨
+  if (lastMid != null && lastUp != null) {
+    if (last.close > lastMid && last.close < lastUp) {
+      signals.push("boll上破中轨线位上轨，多头");
+    }
+  }
+
+  // 4. 站上boll上轨线，强多头：股价 > 上轨 且 J > D 且 MA5 > 上轨
+  if (lastUp != null && lastJ != null && lastD != null && ma5 != null) {
+    if (last.close > lastUp && lastJ > lastD && ma5 > lastUp) {
+      signals.push("站上boll上轨线，强多头");
+    }
+  }
+
   return signals;
 }
+直接复制上面整个函数替换原来的即可。
+
+
+
+
+
+
+
+
+
+
+
+
 
 function calculateIndicators(klines) {
   const ma = {};
