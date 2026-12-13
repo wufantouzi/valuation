@@ -4,8 +4,6 @@ const DEFAULT_US_CODE = "AAPL";
 const DEFAULT_WATCHLIST = [DEFAULT_CODE, DEFAULT_US_CODE];
 const MAX_WATCH = 20;
 const SESSION_KEY = "vango-session";
-
-// 仅用于前端画线系列标题，真正计算参数已全部隐藏在云函数
 const MA_PERIODS = [5, 10, 30];
 
 let chart, volumeChart, kdjChart;
@@ -29,7 +27,6 @@ const INDEX_LIST = [
   { key: "kcb", name: "科创综指", tx: "s_sh000680" },
 ];
 
-// ==================== 纯前端免费 K 线（仅用于自选列表涨跌刷新） ====================
 const CORS_PROXIES = [
   (url) => `https://proxy.cors.dev/${url}`,
   (url) => `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`,
@@ -41,7 +38,6 @@ async function fetchWithProxy(url) {
     const res = await fetch(url, { mode: "cors", cache: "no-store" });
     if (res.ok) return res;
   } catch (e) {}
-
   for (const proxy of CORS_PROXIES) {
     try {
       const res = await fetch(proxy(url), { cache: "no-store" });
@@ -54,10 +50,8 @@ async function fetchWithProxy(url) {
 async function fetchTencentKline(code, limit = 180) {
   const txCode = code.startsWith("6") || code.startsWith("5") ? `sh${code}` : `sz${code}`;
   const url = `https://web.ifzq.gtimg.cn/appstock/app/fqkline/get?param=${txCode},day,,,${limit},qfq`;
-
   const res = await fetchWithProxy(url);
   const text = await res.text();
-
   let data;
   try {
     data = JSON.parse(text);
@@ -66,13 +60,10 @@ async function fetchTencentKline(code, limit = 180) {
     if (!match) throw new Error("腾讯数据解析失败");
     data = JSON.parse(match[0]);
   }
-
   const key = Object.keys(data.data || {})[0];
   if (!key) throw new Error("无数据");
-
   const rows = data.data[key].qfqday || data.data[key].day || [];
   if (!rows.length) throw new Error("K线为空");
-
   return {
     name: data.data[key].qt?.[key]?.[1] || code,
     klines: rows.map((r) => ({
@@ -90,12 +81,9 @@ async function fetchEastmoneyKline(code, limit = 180) {
   const market = code.startsWith("6") || code.startsWith("5") ? 1 : 0;
   const secid = `${market}.${code}`;
   const url = `https://push2his.eastmoney.com/api/qt/stock/kline/get?secid=${secid}&fields1=f1,f2,f3,f4,f5,f6&fields2=f51,f52,f53,f54,f55,f56&klt=101&fqt=1&end=20500101&lmt=${limit}`;
-
   const res = await fetchWithProxy(url);
   const data = await res.json();
-
   if (!data.data || !data.data.klines) throw new Error("东财无数据");
-
   return {
     name: data.data.name || code,
     klines: data.data.klines.map((line) => {
@@ -114,24 +102,19 @@ async function fetchEastmoneyKline(code, limit = 180) {
 
 async function fetchYahooKline(code, limit = 180) {
   const url = `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(code)}?range=2y&interval=1d`;
-
   const res = await fetchWithProxy(url);
   const data = await res.json();
-
   const result = data.chart?.result?.[0];
   if (!result) throw new Error("Yahoo 无数据");
-
   const timestamps = result.timestamp || [];
   const quote = result.indicators.quote[0];
   const meta = result.meta;
-
   const klines = [];
   for (let i = 0; i < timestamps.length; i++) {
     if (quote.open[i] == null) continue;
     const d = new Date(timestamps[i] * 1000);
-    const time = d.toISOString().slice(0, 10);
     klines.push({
-      time,
+      time: d.toISOString().slice(0, 10),
       open: +quote.open[i],
       high: +quote.high[i],
       low: +quote.low[i],
@@ -139,7 +122,6 @@ async function fetchYahooKline(code, limit = 180) {
       volume: +quote.volume[i] || 0,
     });
   }
-
   return {
     name: meta.shortName || meta.symbol || code,
     klines: klines.slice(-limit),
@@ -148,11 +130,7 @@ async function fetchYahooKline(code, limit = 180) {
 
 async function fetchKlineFree(code, limit = 180) {
   const market = detectMarket(code);
-
-  if (market === "us") {
-    return await fetchYahooKline(code, limit);
-  }
-
+  if (market === "us") return await fetchYahooKline(code, limit);
   try {
     return await fetchTencentKline(code, limit);
   } catch (e1) {
@@ -161,11 +139,9 @@ async function fetchKlineFree(code, limit = 180) {
   }
 }
 
-// ==================== 云函数 K线（含指标 + 信号） ====================
 function normalizeTime(t) {
   if (t == null) return "";
   const s = String(t).trim();
-  // 兼容 "2024-12-12" / "2024/12/12" / "2024-12-12 15:00:00"
   if (s.length >= 10) return s.slice(0, 10).replace(/\//g, "-");
   return s;
 }
@@ -181,13 +157,8 @@ async function fetchKlineFromCloud(code, limit = 180) {
 
   const res = await fetch(url, { cache: "no-store" });
   const data = await res.json();
-
-  if (!data || !data.ok) {
-    throw new Error((data && data.message) || "云函数K线获取失败");
-  }
-  if (!data.klines || data.klines.length < 30) {
-    throw new Error("K线不足（少于30根）");
-  }
+  if (!data || !data.ok) throw new Error((data && data.message) || "云函数K线获取失败");
+  if (!data.klines || data.klines.length < 30) throw new Error("K线不足（少于30根）");
 
   const klines = data.klines.map((k) => ({
     time: normalizeTime(k.time || k.date),
@@ -198,14 +169,12 @@ async function fetchKlineFromCloud(code, limit = 180) {
     volume: +k.volume || 0,
   })).filter((k) => k.time);
 
-  // 统一 indicators 的 time
   const indicators = data.indicators || null;
   if (indicators) {
     const fixArr = (arr) => (Array.isArray(arr) ? arr.map((p) => ({
       time: normalizeTime(p.time),
       value: p.value,
     })) : []);
-
     if (indicators.ma) {
       const maFixed = {};
       Object.keys(indicators.ma).forEach((key) => {
@@ -233,14 +202,28 @@ async function fetchKlineFromCloud(code, limit = 180) {
   };
 }
 
+// ★ 旧版对齐关键：按 K 线时间轴对齐，无效值占位，不删点（保证右侧对齐）
+function alignSeriesToKlines(klines, seriesArr) {
+  const map = new Map();
+  (seriesArr || []).forEach((p) => {
+    if (!p || !p.time) return;
+    const t = normalizeTime(p.time);
+    if (p.value != null && !Number.isNaN(+p.value)) map.set(t, +p.value);
+  });
+  return (klines || []).map((k) => {
+    const t = normalizeTime(k.time);
+    if (map.has(t)) return { time: t, value: map.get(t) };
+    return { time: t }; // 空白点占位，长度与K线一致
+  });
+}
+
+// MA/BOLL 可短一点（同图按 time 画），只过滤无效值
 function cleanSeries(arr) {
   if (!Array.isArray(arr)) return [];
   return arr
     .filter((p) => p && p.time && p.value != null && !Number.isNaN(+p.value))
     .map((p) => ({ time: normalizeTime(p.time), value: +p.value }));
 }
-
-// ==================== 原有逻辑 ====================
 
 window.onload = () => {
   document.getElementById("btnAdd").onclick = onAddClick;
@@ -281,7 +264,6 @@ window.onload = () => {
 
   loadData(currentCode);
   refreshWatchMeta();
-
   loadIndices();
   setInterval(loadIndices, 30 * 1000);
 
@@ -352,10 +334,7 @@ async function fetchCNIndices() {
       const match = text.match(reg);
       if (match) {
         const parts = match[1].split("~");
-        results[code] = {
-          price: parseFloat(parts[3]),
-          chg: parseFloat(parts[5]),
-        };
+        results[code] = { price: parseFloat(parts[3]), chg: parseFloat(parts[5]) };
       }
     });
   } catch (e) {
@@ -372,13 +351,9 @@ function renderIndexCards(dataMap) {
     const d = dataMap[item.key] || {};
     let priceText = "--";
     if (d.price != null && !isNaN(d.price)) {
-      priceText = Number(d.price).toLocaleString(undefined, {
-        maximumFractionDigits: 2,
-      });
+      priceText = Number(d.price).toLocaleString(undefined, { maximumFractionDigits: 2 });
     }
-    let chgText = "--",
-      cls = "flat",
-      cardCls = "flat-card";
+    let chgText = "--", cls = "flat", cardCls = "flat-card";
     if (d.chg != null && !isNaN(d.chg)) {
       const chg = Number(d.chg);
       chgText = (chg > 0 ? "+" : "") + chg.toFixed(2) + "%";
@@ -396,10 +371,7 @@ function renderIndexCards(dataMap) {
     grid.appendChild(card);
   });
   const t = document.getElementById("idxUpdateTime");
-  if (t) {
-    const now = new Date();
-    t.textContent = "更新于 " + now.toTimeString().slice(0, 8);
-  }
+  if (t) t.textContent = "更新于 " + new Date().toTimeString().slice(0, 8);
 }
 
 async function loadIndices() {
@@ -454,7 +426,6 @@ function switchMobileTab(tab) {
     const st = document.getElementById("status");
     if (st && st.textContent.startsWith("加载失败")) st.textContent = "";
   }
-
   if (tab === "chart") setTimeout(resizeCharts, 50);
 }
 
@@ -463,6 +434,7 @@ function detectMarket(code) {
 }
 function normalizeCode(raw) {
   let code = String(raw || "").trim().toUpperCase();
+  if (code.startsWith("^") || code.includes("-")) return code;
   if (/^\d{1,6}$/.test(code)) code = code.padStart(6, "0");
   return code;
 }
@@ -474,20 +446,15 @@ function loadWatchlist() {
   } catch (e) {
     watchlist = [...DEFAULT_WATCHLIST];
   }
-
   if (watchlist.length > MAX_WATCH) {
     watchlist = watchlist.slice(0, MAX_WATCH);
     saveWatchlist();
   }
-
   if (!watchlist.length) {
     watchlist = [...DEFAULT_WATCHLIST];
     saveWatchlist();
   }
-
-  if (!watchlist.includes(currentCode)) {
-    currentCode = watchlist[0];
-  }
+  if (!watchlist.includes(currentCode)) currentCode = watchlist[0];
 }
 
 function saveWatchlist() {
@@ -546,15 +513,10 @@ async function refreshWatchMeta() {
     try {
       const data = await fetchKlineFree(code, 5);
       if (!data.klines || data.klines.length < 2) return;
-
       const last = data.klines[data.klines.length - 1];
       const prev = data.klines[data.klines.length - 2];
       const chg = (((last.close - prev.close) / prev.close) * 100).toFixed(2);
-
-      watchMeta[code] = {
-        name: data.name || code,
-        changePercent: chg,
-      };
+      watchMeta[code] = { name: data.name || code, changePercent: chg };
     } catch (e) {}
   });
   await Promise.all(tasks);
@@ -564,7 +526,6 @@ async function refreshWatchMeta() {
 function onAddClick() {
   const code = normalizeCode(document.getElementById("codeInput").value);
   if (!code) return;
-
   if (watchlist.includes(code)) {
     switchStock(code);
     document.getElementById("status").textContent = code + " 已在自选中";
@@ -578,10 +539,7 @@ function onAddClick() {
     renderWatchlist();
     document.getElementById("status").textContent = "已添加 " + code + " 到自选";
   }
-
-  if (window.matchMedia("(max-width: 960px)").matches) {
-    switchMobileTab("watch");
-  }
+  if (window.matchMedia("(max-width: 960px)").matches) switchMobileTab("watch");
 }
 
 function removeStock(code) {
@@ -592,9 +550,7 @@ function removeStock(code) {
   watchlist = watchlist.filter((c) => c !== code);
   saveWatchlist();
   renderWatchlist();
-  if (currentCode === code && watchlist.length) {
-    switchStock(watchlist[0]);
-  }
+  if (currentCode === code && watchlist.length) switchStock(watchlist[0]);
   document.getElementById("status").textContent = "已删除 " + code;
 }
 
@@ -626,7 +582,14 @@ function initCharts() {
     handleScroll: { mouseWheel: true, pressedMouseMove: true, horzTouchDrag: true, vertTouchDrag: false },
     handleScale: { axisPressedMouseMove: { time: true, price: true }, mouseWheel: true, pinch: true },
   };
-  const timeScaleCommon = { borderColor: "#333", rightOffset: 28, barSpacing: 7, minBarSpacing: 2, fixLeftEdge: false, fixRightEdge: false };
+  const timeScaleCommon = {
+    borderColor: "#333",
+    rightOffset: 12,
+    barSpacing: 7,
+    minBarSpacing: 2,
+    fixLeftEdge: false,
+    fixRightEdge: false,
+  };
   const priceScaleCommon = { borderColor: "#333", visible: true, scaleMargins: { top: 0.08, bottom: 0.08 } };
 
   chart = LightweightCharts.createChart(document.getElementById("main-chart"), {
@@ -671,6 +634,7 @@ function initCharts() {
   dSeries = kdjChart.addLineSeries({ color: "#2196f3", lineWidth: 1, title: "D", priceLineVisible: false, lastValueVisible: true });
   jSeries = kdjChart.addLineSeries({ color: "#ef5350", lineWidth: 1, title: "J", priceLineVisible: false, lastValueVisible: true });
 
+  // 旧版同步方式
   function syncFrom(source) {
     if (syncing) return;
     const logicalRange = source.timeScale().getVisibleLogicalRange();
@@ -694,19 +658,16 @@ function initCharts() {
   setTimeout(resizeCharts, 300);
 }
 
+// 旧版对齐：fitContent + logicalRange（在 KDJ 等长后即可右边对齐）
 function alignAllTimeScales() {
   try {
     if (!chart || !volumeChart || !kdjChart) return;
-
-    // 先让主图适应内容
     chart.timeScale().fitContent();
-    chart.timeScale().applyOptions({ rightOffset: 28 });
-    volumeChart.timeScale().applyOptions({ rightOffset: 28 });
-    kdjChart.timeScale().applyOptions({ rightOffset: 28 });
-
+    chart.timeScale().applyOptions({ rightOffset: 12 });
+    volumeChart.timeScale().applyOptions({ rightOffset: 12 });
+    kdjChart.timeScale().applyOptions({ rightOffset: 12 });
     const lr = chart.timeScale().getVisibleLogicalRange();
     if (!lr) return;
-
     syncing = true;
     volumeChart.timeScale().setVisibleLogicalRange(lr);
     kdjChart.timeScale().setVisibleLogicalRange(lr);
@@ -740,9 +701,7 @@ async function loadData(code) {
     const ind = data.indicators;
     const signals = data.signals || [];
 
-    if (!ind) {
-      throw new Error("云函数未返回 indicators，请确认后端已部署方案B");
-    }
+    if (!ind) throw new Error("云函数未返回 indicators，请确认后端已部署方案B");
 
     const last = klines[klines.length - 1];
     const prev = klines[klines.length - 2];
@@ -751,50 +710,38 @@ async function loadData(code) {
     watchMeta[code] = { name: data.name || code, changePercent: chg };
     renderWatchlist();
 
-    // 主图K线
     candleSeries.setData(klines.map((k) => ({
-      time: k.time,
-      open: k.open,
-      high: k.high,
-      low: k.low,
-      close: k.close,
+      time: k.time, open: k.open, high: k.high, low: k.low, close: k.close,
     })));
 
-    // MA（兼容数字key/字符串key）
+    // MA / BOLL：同图，短一点没关系
     MA_PERIODS.forEach((p) => {
       if (!maSeries[p] || !ind.ma) return;
       const arr = ind.ma[p] || ind.ma[String(p)];
       maSeries[p].setData(cleanSeries(arr));
     });
-
-    // BOLL
     bollMid.setData(cleanSeries(ind.boll && ind.boll.mid));
     bollUp.setData(cleanSeries(ind.boll && ind.boll.up));
     bollLow.setData(cleanSeries(ind.boll && ind.boll.low));
 
-    // 成交量
+    // 成交量：与K线等长
     volumeSeries.setData(klines.map((k) => ({
       time: k.time,
       value: k.volume,
       color: k.close >= k.open ? "rgba(239,83,80,0.6)" : "rgba(38,166,154,0.6)",
     })));
 
-    // KDJ
-    kSeries.setData(cleanSeries(ind.kdj && ind.kdj.k));
-    dSeries.setData(cleanSeries(ind.kdj && ind.kdj.d));
-    jSeries.setData(cleanSeries(ind.kdj && ind.kdj.j));
+    // ★ KDJ：强制与K线同一时间轴（右边对齐关键，旧版思路）
+    kSeries.setData(alignSeriesToKlines(klines, ind.kdj && ind.kdj.k));
+    dSeries.setData(alignSeriesToKlines(klines, ind.kdj && ind.kdj.d));
+    jSeries.setData(alignSeriesToKlines(klines, ind.kdj && ind.kdj.j));
 
     const changeVal = parseFloat(chg);
     const changeClass = changeVal > 0 ? "up" : changeVal < 0 ? "down" : "flat";
     const changeText = (changeVal > 0 ? "+" : "") + changeVal.toFixed(2) + "%";
-
     status.innerHTML = `<b>${data.name || code}</b> &nbsp; 现价:<b>${last.close}</b> &nbsp; 涨跌:<span class="${changeClass}">${changeText}</span>`;
+    signalsDiv.textContent = signals.length ? "【信号】" + signals.join(" | ") : "暂无明显信号";
 
-    signalsDiv.textContent = signals.length
-      ? "【信号】" + signals.join(" | ")
-      : "暂无明显信号";
-
-    // 关键：多次对齐，避免右侧空白
     requestAnimationFrame(() => {
       alignAllTimeScales();
       requestAnimationFrame(() => {
@@ -1009,7 +956,6 @@ async function doValLookup() {
         </div>
       </div>
     `;
-
   } catch (e) {
     console.error(e);
     status.textContent = "查询失败：" + e.message;
@@ -1019,21 +965,17 @@ async function doValLookup() {
 function renderValResult(item) {
   const box = document.getElementById("val-result");
   if (!box) return;
-
   box.style.display = "block";
-
   const name = item["名称"] || item.name || "";
   const code = item["代码"] || item.code || "";
-
   const skipKeys = ["代码", "名称", "name", "code", "id"];
-  const fields = Object.keys(item).filter(k => !skipKeys.includes(k));
-
+  const fields = Object.keys(item).filter((k) => !skipKeys.includes(k));
   box.innerHTML = `
     <div style="font-size:16px; font-weight:700; margin-bottom:10px; color:#f0d48a;">
       ${name} (${code})
     </div>
     <div class="val-grid">
-      ${fields.map(k => `
+      ${fields.map((k) => `
         <div class="val-cell">
           <div class="k">${k}</div>
           <div class="v">${item[k] ?? "--"}</div>
