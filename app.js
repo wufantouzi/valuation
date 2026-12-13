@@ -76,7 +76,7 @@ async function fetchTencentKline(code, limit = 180) {
   return {
     name: data.data[key].qt?.[key]?.[1] || code,
     klines: rows.map((r) => ({
-      time: r[0],
+      time: normalizeTime(r[0]),
       open: +r[1],
       close: +r[2],
       high: +r[3],
@@ -101,7 +101,7 @@ async function fetchEastmoneyKline(code, limit = 180) {
     klines: data.data.klines.map((line) => {
       const [date, open, close, high, low, volume] = line.split(",");
       return {
-        time: date,
+        time: normalizeTime(date),
         open: +open,
         close: +close,
         high: +high,
@@ -162,6 +162,14 @@ async function fetchKlineFree(code, limit = 180) {
 }
 
 // ==================== 云函数 K线（含指标 + 信号） ====================
+function normalizeTime(t) {
+  if (t == null) return "";
+  const s = String(t).trim();
+  // 兼容 "2024-12-12" / "2024/12/12" / "2024-12-12 15:00:00"
+  if (s.length >= 10) return s.slice(0, 10).replace(/\//g, "-");
+  return s;
+}
+
 async function fetchKlineFromCloud(code, limit = 180) {
   const market = detectMarket(code);
   const url =
@@ -182,18 +190,45 @@ async function fetchKlineFromCloud(code, limit = 180) {
   }
 
   const klines = data.klines.map((k) => ({
-    time: k.time || k.date,
+    time: normalizeTime(k.time || k.date),
     open: +k.open,
     high: +k.high,
     low: +k.low,
     close: +k.close,
     volume: +k.volume || 0,
-  }));
+  })).filter((k) => k.time);
+
+  // 统一 indicators 的 time
+  const indicators = data.indicators || null;
+  if (indicators) {
+    const fixArr = (arr) => (Array.isArray(arr) ? arr.map((p) => ({
+      time: normalizeTime(p.time),
+      value: p.value,
+    })) : []);
+
+    if (indicators.ma) {
+      const maFixed = {};
+      Object.keys(indicators.ma).forEach((key) => {
+        maFixed[key] = fixArr(indicators.ma[key]);
+      });
+      indicators.ma = maFixed;
+    }
+    if (indicators.boll) {
+      indicators.boll.mid = fixArr(indicators.boll.mid);
+      indicators.boll.up = fixArr(indicators.boll.up);
+      indicators.boll.low = fixArr(indicators.boll.low);
+    }
+    if (indicators.kdj) {
+      indicators.kdj.k = fixArr(indicators.kdj.k);
+      indicators.kdj.d = fixArr(indicators.kdj.d);
+      indicators.kdj.j = fixArr(indicators.kdj.j);
+    }
+  }
 
   return {
     name: data.name || code,
     klines,
-    indicators: data.indicators || null,
+    indicators,
     signals: Array.isArray(data.signals) ? data.signals : [],
   };
 }
@@ -201,8 +236,8 @@ async function fetchKlineFromCloud(code, limit = 180) {
 function cleanSeries(arr) {
   if (!Array.isArray(arr)) return [];
   return arr
-    .filter((p) => p && p.time != null && p.value != null && !Number.isNaN(+p.value))
-    .map((p) => ({ time: p.time, value: +p.value }));
+    .filter((p) => p && p.time && p.value != null && !Number.isNaN(+p.value))
+    .map((p) => ({ time: normalizeTime(p.time), value: +p.value }));
 }
 
 // ==================== 原有逻辑 ====================
@@ -662,12 +697,16 @@ function initCharts() {
 function alignAllTimeScales() {
   try {
     if (!chart || !volumeChart || !kdjChart) return;
+
+    // 先让主图适应内容
     chart.timeScale().fitContent();
     chart.timeScale().applyOptions({ rightOffset: 28 });
     volumeChart.timeScale().applyOptions({ rightOffset: 28 });
     kdjChart.timeScale().applyOptions({ rightOffset: 28 });
+
     const lr = chart.timeScale().getVisibleLogicalRange();
     if (!lr) return;
+
     syncing = true;
     volumeChart.timeScale().setVisibleLogicalRange(lr);
     kdjChart.timeScale().setVisibleLogicalRange(lr);
@@ -696,7 +735,6 @@ async function loadData(code) {
   }
 
   try {
-    // 方案B：全部从云函数拿 K线 + 指标 + 信号
     const data = await fetchKlineFromCloud(code, 180);
     const klines = data.klines;
     const ind = data.indicators;
@@ -713,6 +751,7 @@ async function loadData(code) {
     watchMeta[code] = { name: data.name || code, changePercent: chg };
     renderWatchlist();
 
+    // 主图K线
     candleSeries.setData(klines.map((k) => ({
       time: k.time,
       open: k.open,
@@ -721,22 +760,26 @@ async function loadData(code) {
       close: k.close,
     })));
 
+    // MA（兼容数字key/字符串key）
     MA_PERIODS.forEach((p) => {
-      if (maSeries[p] && ind.ma && ind.ma[p]) {
-        maSeries[p].setData(cleanSeries(ind.ma[p]));
-      }
+      if (!maSeries[p] || !ind.ma) return;
+      const arr = ind.ma[p] || ind.ma[String(p)];
+      maSeries[p].setData(cleanSeries(arr));
     });
 
+    // BOLL
     bollMid.setData(cleanSeries(ind.boll && ind.boll.mid));
     bollUp.setData(cleanSeries(ind.boll && ind.boll.up));
     bollLow.setData(cleanSeries(ind.boll && ind.boll.low));
 
+    // 成交量
     volumeSeries.setData(klines.map((k) => ({
       time: k.time,
       value: k.volume,
       color: k.close >= k.open ? "rgba(239,83,80,0.6)" : "rgba(38,166,154,0.6)",
     })));
 
+    // KDJ
     kSeries.setData(cleanSeries(ind.kdj && ind.kdj.k));
     dSeries.setData(cleanSeries(ind.kdj && ind.kdj.d));
     jSeries.setData(cleanSeries(ind.kdj && ind.kdj.j));
@@ -751,9 +794,13 @@ async function loadData(code) {
       ? "【信号】" + signals.join(" | ")
       : "暂无明显信号";
 
+    // 关键：多次对齐，避免右侧空白
     requestAnimationFrame(() => {
       alignAllTimeScales();
-      requestAnimationFrame(alignAllTimeScales);
+      requestAnimationFrame(() => {
+        alignAllTimeScales();
+        setTimeout(alignAllTimeScales, 50);
+      });
     });
     resizeCharts();
   } catch (err) {
