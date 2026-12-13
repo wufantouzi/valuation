@@ -4,7 +4,7 @@ const DEFAULT_US_CODE = "AAPL";
 const DEFAULT_WATCHLIST = [DEFAULT_CODE, DEFAULT_US_CODE];
 const MAX_WATCH = 20;   // ← 已改为20只
 const SESSION_KEY = "vango-session";
-const PARAMS = { ma: [5, 10, 30], bollMid: 72, bollVar: 72, bollMult: 1.6, kdjN: 50 };
+const PARAMS = { ma: [5, 10, 30], bollMid: 72, bollVar: 72, bollMult: 1.44, kdjN: 50 };
 
 let chart, volumeChart, kdjChart;
 let candleSeries, maSeries = {};
