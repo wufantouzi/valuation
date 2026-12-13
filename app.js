@@ -2,7 +2,7 @@ const API_BASE = "https://vango-member-hhjebqnncv.cn-hangzhou.fcapp.run";
 const DEFAULT_CODE = "600600";
 const DEFAULT_US_CODE = "AAPL";
 const DEFAULT_WATCHLIST = [DEFAULT_CODE, DEFAULT_US_CODE];
-const MAX_WATCH = 10;
+const MAX_WATCH = 20;
 const SESSION_KEY = "vango-session";
 
 // 仅用于前端画线系列标题，真正计算参数已全部隐藏在云函数
@@ -29,7 +29,7 @@ const INDEX_LIST = [
   { key: "kcb", name: "科创综指", tx: "s_sh000680" },
 ];
 
-// ==================== 纯前端免费 K 线（仅用于自选列表涨跌刷新，不用于信号） ====================
+// ==================== 纯前端免费 K 线（仅用于自选列表涨跌刷新） ====================
 const CORS_PROXIES = [
   (url) => `https://proxy.cors.dev/${url}`,
   (url) => `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`,
@@ -181,7 +181,6 @@ async function fetchKlineFromCloud(code, limit = 180) {
     throw new Error("K线不足（少于30根）");
   }
 
-  // 统一 time 字段（后端用 date）
   const klines = data.klines.map((k) => ({
     time: k.time || k.date,
     open: +k.open,
@@ -955,21 +954,44 @@ async function doValLookup() {
           完整估值数据仅限会员查看<br>
           请开通会员后继续查询
         </div>
+        <button type="button" class="gold" style="width:100%; padding:12px; font-size:15px;" onclick="openPayModal()">
+          立即开通会员
+        </button>
+        <div style="font-size:12px; color:#888; margin-top:10px;">
+          开通后不限次数查询 A股 + 美股估值
+        </div>
       </div>
     `;
+
   } catch (e) {
     console.error(e);
-    status.textContent = "查询失败，请稍后重试";
+    status.textContent = "查询失败：" + e.message;
   }
 }
 
 function renderValResult(item) {
   const box = document.getElementById("val-result");
   if (!box) return;
+
   box.style.display = "block";
-  // 这里保持你原来的估值结果渲染逻辑即可
-  // 如果原先有更完整的 renderValResult，请把旧函数体贴回这里
-  box.innerHTML = "<pre style='white-space:pre-wrap;font-size:12px;'>" +
-    JSON.stringify(item, null, 2) +
-    "</pre>";
+
+  const name = item["名称"] || item.name || "";
+  const code = item["代码"] || item.code || "";
+
+  const skipKeys = ["代码", "名称", "name", "code", "id"];
+  const fields = Object.keys(item).filter(k => !skipKeys.includes(k));
+
+  box.innerHTML = `
+    <div style="font-size:16px; font-weight:700; margin-bottom:10px; color:#f0d48a;">
+      ${name} (${code})
+    </div>
+    <div class="val-grid">
+      ${fields.map(k => `
+        <div class="val-cell">
+          <div class="k">${k}</div>
+          <div class="v">${item[k] ?? "--"}</div>
+        </div>
+      `).join("")}
+    </div>
+  `;
 }
