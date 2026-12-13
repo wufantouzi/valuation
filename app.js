@@ -283,7 +283,9 @@ window.onload = () => {
   refreshWatchMeta();
   loadIndices();
   setInterval(loadIndices, 30 * 1000);
-
+  
+  loadStats();   // ← 加这一行  显示统计查询的
+  
   if (window.matchMedia("(max-width: 960px)").matches) {
     switchMobileTab("val");
   }
