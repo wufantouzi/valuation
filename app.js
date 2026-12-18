@@ -172,7 +172,16 @@ async function fetchKlineFromCloud(code, limit = 180) {
     "&period=day&limit=" + limit +
     "&t=" + Date.now();
 
-  const res = await fetch(url, { cache: "no-store" });
+  // 新增：带上登录 token
+  const headers = {};
+  if (valUser && valUser.token) {
+    headers.Authorization = "Bearer " + valUser.token;
+  }
+
+  const res = await fetch(url, { headers, cache: "no-store" });
+
+
+
   const data = await res.json();
   if (!data || !data.ok) throw new Error((data && data.message) || "云函数K线获取失败");
   if (!data.klines || data.klines.length < 30) throw new Error("K线不足（少于30根）");
@@ -759,7 +768,17 @@ async function loadData(code) {
     const changeClass = changeVal > 0 ? "up" : changeVal < 0 ? "down" : "flat";
     const changeText = (changeVal > 0 ? "+" : "") + changeVal.toFixed(2) + "%";
     status.innerHTML = `<b>${data.name || code}</b> &nbsp; 现价:<b>${last.close}</b> &nbsp; 涨跌:<span class="${changeClass}">${changeText}</span>`;
-    signalsDiv.textContent = signals.length ? "【信号】" + signals.join(" | ") : "暂无明显信号";
+    
+   if (data.signalLocked) {
+    signalsDiv.innerHTML = `【信号】会员专享 · <span style="color:#f0d48a;cursor:pointer;text-decoration:underline" onclick="showLogin()">登录/开通会员查看</span>`;
+      } else if (signals.length) {
+    signalsDiv.textContent = "【信号】" + signals.join(" | ");
+     } else {
+      signalsDiv.textContent = "暂无明显信号";
+   }
+
+
+    
 
     requestAnimationFrame(() => {
       alignAllTimeScales();
