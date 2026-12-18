@@ -778,7 +778,7 @@ async function loadData(code) {
    }
 
 
-    
+  
 
     requestAnimationFrame(() => {
       alignAllTimeScales();
