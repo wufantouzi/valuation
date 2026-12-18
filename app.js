@@ -220,12 +220,14 @@ async function fetchKlineFromCloud(code, limit = 180) {
     }
   }
 
-  return {
-    name: data.name || code,
-    klines,
-    indicators,
-    signals: Array.isArray(data.signals) ? data.signals : [],
-  };
+ return {
+  name: data.name || code,
+  klines,
+  indicators,
+  signals: Array.isArray(data.signals) ? data.signals : [],
+  signalLocked: !!data.signalLocked,          // ← 必须加上这一行
+  signalMsg: data.signalMsg || ""             // ← 建议也加上
+};
 }
 
 // ★ 旧版对齐关键：按 K 线时间轴对齐，无效值占位，不删点（保证右侧对齐）
