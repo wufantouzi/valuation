@@ -402,6 +402,85 @@
     }
     .pay-card .close-btn:hover { color: #fff; }
 
+
+
+/* ===== 自动适配优化（覆盖14寸等中小屏幕） ===== */
+
+/* 基础：让面板宽度更弹性 */
+.panel-val,
+.panel-watch {
+  width: 22%;
+  min-width: 260px;
+  max-width: 340px;
+}
+
+/* 市场概览更灵活 */
+.idx-grid {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 6px;
+}
+
+/* 中小屏幕 PC（14寸常见范围） */
+@media (min-width: 961px) and (max-width: 1440px) {
+  .panel-val,
+  .panel-watch {
+    width: 26%;
+    min-width: 250px;
+    max-width: 300px;
+  }
+
+  .idx-grid {
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 5px;
+  }
+
+  .header {
+    padding: 8px 12px 10px;
+  }
+
+  .header-title {
+    font-size: 18px;
+    margin-bottom: 6px;
+  }
+
+  .market-overview {
+    padding: 6px 10px 8px;
+  }
+
+  .idx-card {
+    padding: 5px 6px;
+  }
+
+  .idx-name { font-size: 11px; }
+  .idx-price { font-size: 12.5px; }
+  .idx-chg { font-size: 11px; }
+}
+
+/* 较大笔记本 / 普通桌面 */
+@media (min-width: 1441px) {
+  .panel-val,
+  .panel-watch {
+    width: 300px;
+    max-width: 360px;
+  }
+
+  .idx-grid {
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  }
+}
+
+/* 超宽屏限制最大宽度，避免过度拉伸 */
+@media (min-width: 1800px) {
+  .main {
+    max-width: 1800px;
+    margin: 0 auto;
+  }
+}
+
+
+
+
+    
     /* 手机：一行版 名称 现价 涨跌幅，窄体数字保证全显示 */
     @media (max-width: 640px) {
       .idx-grid {
