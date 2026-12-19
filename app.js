@@ -6,8 +6,7 @@ const MAX_WATCH = 20;
 const SESSION_KEY = "vango-session";
 const MA_PERIODS = [5, 10, 30];
 
-
-// 显示查询统计的。。。。
+// 显示查询统计
 async function loadStats() {
   try {
     const res = await fetch(API_BASE + "/stats", { cache: "no-store" });
@@ -18,11 +17,6 @@ async function loadStats() {
     }
   } catch (e) {}
 }
-
-
-
-
-
 
 let chart, volumeChart, kdjChart;
 let candleSeries, maSeries = {};
@@ -173,16 +167,12 @@ async function fetchKlineFromCloud(code, limit = 180) {
     "&period=day&limit=" + limit +
     "&t=" + Date.now();
 
-  // 新增：带上登录 token
   const headers = {};
   if (valUser && valUser.token) {
     headers.Authorization = "Bearer " + valUser.token;
   }
 
   const res = await fetch(url, { headers, cache: "no-store" });
-
-
-
   const data = await res.json();
   if (!data || !data.ok) throw new Error((data && data.message) || "云函数K线获取失败");
   if (!data.klines || data.klines.length < 30) throw new Error("K线不足（少于30根）");
@@ -221,17 +211,17 @@ async function fetchKlineFromCloud(code, limit = 180) {
     }
   }
 
- return {
-  name: data.name || code,
-  klines,
-  indicators,
-  signals: Array.isArray(data.signals) ? data.signals : [],
-  signalLocked: !!data.signalLocked,          // ← 必须加上这一行
-  signalMsg: data.signalMsg || ""             // ← 建议也加上
-};
+  return {
+    name: data.name || code,
+    klines,
+    indicators,
+    signals: Array.isArray(data.signals) ? data.signals : [],
+    signalLocked: !!data.signalLocked,
+    signalMsg: data.signalMsg || ""
+  };
 }
 
-// ★ 旧版对齐关键：按 K 线时间轴对齐，无效值占位，不删点（保证右侧对齐）
+// ★ 旧版对齐关键：按 K 线时间轴对齐
 function alignSeriesToKlines(klines, seriesArr) {
   const map = new Map();
   (seriesArr || []).forEach((p) => {
@@ -242,11 +232,10 @@ function alignSeriesToKlines(klines, seriesArr) {
   return (klines || []).map((k) => {
     const t = normalizeTime(k.time);
     if (map.has(t)) return { time: t, value: map.get(t) };
-    return { time: t }; // 空白点占位，长度与K线一致
+    return { time: t };
   });
 }
 
-// MA/BOLL 可短一点（同图按 time 画），只过滤无效值
 function cleanSeries(arr) {
   if (!Array.isArray(arr)) return [];
   return arr
@@ -296,7 +285,7 @@ window.onload = () => {
   loadIndices();
   setInterval(loadIndices, 30 * 1000);
   
-  loadStats();   // ← 加这一行  显示统计查询的
+  loadStats();
   
   if (window.matchMedia("(max-width: 960px)").matches) {
     switchMobileTab("val");
@@ -665,7 +654,6 @@ function initCharts() {
   dSeries = kdjChart.addLineSeries({ color: "#2196f3", lineWidth: 1, title: "D", priceLineVisible: false, lastValueVisible: true });
   jSeries = kdjChart.addLineSeries({ color: "#ef5350", lineWidth: 1, title: "J", priceLineVisible: false, lastValueVisible: true });
 
-  // 旧版同步方式
   function syncFrom(source) {
     if (syncing) return;
     const logicalRange = source.timeScale().getVisibleLogicalRange();
@@ -689,7 +677,6 @@ function initCharts() {
   setTimeout(resizeCharts, 300);
 }
 
-// 旧版对齐：fitContent + logicalRange（在 KDJ 等长后即可右边对齐）
 function alignAllTimeScales() {
   try {
     if (!chart || !volumeChart || !kdjChart) return;
@@ -738,31 +725,32 @@ async function loadData(code) {
     const prev = klines[klines.length - 2];
     const chg = (((last.close - prev.close) / prev.close) * 100).toFixed(2);
 
-    watchMeta[code] = { name: data.name || code, changePercent: chg };
-    renderWatchlist();
-
     candleSeries.setData(klines.map((k) => ({
-      time: k.time, open: k.open, high: k.high, low: k.low, close: k.close,
+      time: k.time,
+      open: k.open,
+      high: k.high,
+      low: k.low,
+      close: k.close,
     })));
 
-    // MA / BOLL：同图，短一点没关系
     MA_PERIODS.forEach((p) => {
-      if (!maSeries[p] || !ind.ma) return;
-      const arr = ind.ma[p] || ind.ma[String(p)];
-      maSeries[p].setData(cleanSeries(arr));
+      if (ind.ma && ind.ma[p]) {
+        maSeries[p].setData(cleanSeries(ind.ma[p]));
+      }
     });
-    bollMid.setData(cleanSeries(ind.boll && ind.boll.mid));
-    bollUp.setData(cleanSeries(ind.boll && ind.boll.up));
-    bollLow.setData(cleanSeries(ind.boll && ind.boll.low));
 
-    // 成交量：与K线等长
+    if (ind.boll) {
+      bollMid.setData(cleanSeries(ind.boll.mid));
+      bollUp.setData(cleanSeries(ind.boll.up));
+      bollLow.setData(cleanSeries(ind.boll.low));
+    }
+
     volumeSeries.setData(klines.map((k) => ({
       time: k.time,
       value: k.volume,
       color: k.close >= k.open ? "rgba(239,83,80,0.6)" : "rgba(38,166,154,0.6)",
     })));
 
-    // ★ KDJ：强制与K线同一时间轴（右边对齐关键，旧版思路）
     kSeries.setData(alignSeriesToKlines(klines, ind.kdj && ind.kdj.k));
     dSeries.setData(alignSeriesToKlines(klines, ind.kdj && ind.kdj.d));
     jSeries.setData(alignSeriesToKlines(klines, ind.kdj && ind.kdj.j));
@@ -772,16 +760,32 @@ async function loadData(code) {
     const changeText = (changeVal > 0 ? "+" : "") + changeVal.toFixed(2) + "%";
     status.innerHTML = `<b>${data.name || code}</b> &nbsp; 现价:<b>${last.close}</b> &nbsp; 涨跌:<span class="${changeClass}">${changeText}</span>`;
     
-   if (data.signalLocked) {
-    signalsDiv.innerHTML = `【信号】会员专享 · <span style="color:#f0d48a;cursor:pointer;text-decoration:underline" onclick="showLogin()">登录/开通会员查看</span>`;
-      } else if (signals.length) {
-    signalsDiv.textContent = "【信号】" + signals.join(" | ");
-     } else {
+    // ===== 信号栏逻辑（按你的要求修改） =====
+    if (data.signalLocked) {
+      if (!isLoggedIn()) {
+        // 未登录 → 点击弹出登录
+        signalsDiv.innerHTML = `【信号】会员功能，点击登录 >>`;
+        signalsDiv.style.cursor = "pointer";
+        signalsDiv.onclick = () => showLogin();
+      } else if (!isMember()) {
+        // 已登录但未开通会员 → 点击弹出开通
+        signalsDiv.innerHTML = `【信号】会员功能，点击开通 >>`;
+        signalsDiv.style.cursor = "pointer";
+        signalsDiv.onclick = () => openPayModal();
+      } else {
+        signalsDiv.innerHTML = `【信号】会员专享，请刷新重试`;
+        signalsDiv.onclick = null;
+        signalsDiv.style.cursor = "default";
+      }
+    } else if (signals.length) {
+      signalsDiv.textContent = "【信号】" + signals.join(" | ");
+      signalsDiv.onclick = null;
+      signalsDiv.style.cursor = "default";
+    } else {
       signalsDiv.textContent = "暂无明显信号";
-   }
-
-
-  
+      signalsDiv.onclick = null;
+      signalsDiv.style.cursor = "default";
+    }
 
     requestAnimationFrame(() => {
       alignAllTimeScales();
@@ -828,24 +832,36 @@ function restoreValSession() {
   }
 }
 
+// ===== 会员状态显示修改 =====
 function renderValAccount() {
   const el = document.getElementById("val-account");
   const st = document.getElementById("member-status");
   const btnOut = document.getElementById("btnLogout");
   const btnOutVal = document.getElementById("btnLogoutVal");
+
   if (!isLoggedIn()) {
-    if (el) el.textContent = "未登录（可添加20只自选）";
-    if (st) st.textContent = "未登录";
+    const text = "状态：登录：未登录 // 会员：未开通";
+    if (el) el.textContent = text;
+    if (st) st.textContent = text;
     if (btnOut) btnOut.style.display = "none";
     if (btnOutVal) btnOutVal.style.display = "none";
     return;
   }
+
   const level = valUser.level || "none";
   const left = valUser.freeQueriesLeft ?? valUser.trialQueriesLeft ?? "-";
   const phone = valUser.phone ? valUser.phone.slice(0, 3) + "****" + valUser.phone.slice(7) : "";
-  const mem = isMember() ? "会员" : "非会员";
-  if (el) el.textContent = "已登录 " + phone + " | " + level + "(" + mem + ") | 剩余:" + left;
-  if (st) st.textContent = mem + ":" + level;
+
+  let memberText = "未开通";
+  if (isMember()) {
+    memberText = level.toUpperCase();
+  }
+
+  const statusText = `状态：登录：已登录 // 会员：${memberText}`;
+
+  if (el) el.textContent = `${statusText} | ${phone} | 剩余:${left}`;
+  if (st) st.textContent = statusText;
+
   if (btnOut) btnOut.style.display = "inline-block";
   if (btnOutVal) btnOutVal.style.display = "inline-block";
 }
@@ -916,6 +932,7 @@ async function doValLogin() {
       hideLogin();
       msg.textContent = "";
       refreshWatchMeta();
+      loadData(currentCode); // 登录后刷新信号
     } else msg.textContent = data.message || "登录失败";
   } catch (e) {
     msg.textContent = "网络错误";
