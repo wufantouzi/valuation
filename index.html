@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -92,7 +91,6 @@
     #status .up { color: #ef5350; font-weight: 600; }
     #status .down { color: #26a69a; font-weight: 600; }
     #status .flat { color: #aaa; }
-    
 
     /* ===== 市场概览：一行 名称 现价 涨跌% ===== */
     .market-overview {
@@ -316,7 +314,8 @@
       flex: 1; min-width: 0; min-height: 0;
       display: flex; flex-direction: column; background: #0f0f0f;
     }
-    #main-chart { flex: 3 1 0; min-height: 160px; width: 100%; }
+    /* 行情区域加大比例 */
+    #main-chart { flex: 3.6 1 0; min-height: 180px; width: 100%; }
     #volume-chart { flex: 1 1 0; min-height: 70px; width: 100%; border-top: 1px solid #333; }
     #kdj-chart { flex: 1 1 0; min-height: 70px; width: 100%; border-top: 1px solid #333; }
 
@@ -403,86 +402,86 @@
     }
     .pay-card .close-btn:hover { color: #fff; }
 
+    /* ===== 自动适配优化（左右铺开 + 行情最大化） ===== */
 
+    /* 基础：侧栏更窄，给行情最大空间 */
+    .panel-val,
+    .panel-watch {
+      width: 18%;
+      min-width: 240px;
+      max-width: 300px;
+    }
 
-/* ===== 自动适配优化（覆盖14寸等中小屏幕） ===== */
+    /* 市场概览更灵活 */
+    .idx-grid {
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 6px;
+    }
 
-/* 基础：让面板宽度更弹性 */
-.panel-val,
-.panel-watch {
-  width: 22%;
-  min-width: 260px;
-  max-width: 340px;
-}
+    /* 中小屏幕 PC（14寸常见范围） */
+    @media (min-width: 961px) and (max-width: 1440px) {
+      .panel-val,
+      .panel-watch {
+        width: 20%;
+        min-width: 230px;
+        max-width: 280px;
+      }
 
-/* 市场概览更灵活 */
-.idx-grid {
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 6px;
-}
+      .idx-grid {
+        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+        gap: 5px;
+      }
 
-/* 中小屏幕 PC（14寸常见范围） */
-@media (min-width: 961px) and (max-width: 1440px) {
-  .panel-val,
-  .panel-watch {
-    width: 26%;
-    min-width: 250px;
-    max-width: 300px;
-  }
+      .header {
+        padding: 8px 12px 10px;
+      }
 
-  .idx-grid {
-    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-    gap: 5px;
-  }
+      .header-title {
+        font-size: 18px;
+        margin-bottom: 6px;
+      }
 
-  .header {
-    padding: 8px 12px 10px;
-  }
+      .market-overview {
+        padding: 6px 10px 8px;
+      }
 
-  .header-title {
-    font-size: 18px;
-    margin-bottom: 6px;
-  }
+      .idx-card {
+        padding: 5px 6px;
+      }
 
-  .market-overview {
-    padding: 6px 10px 8px;
-  }
+      .idx-name { font-size: 11px; }
+      .idx-price { font-size: 12.5px; }
+      .idx-chg { font-size: 11px; }
+    }
 
-  .idx-card {
-    padding: 5px 6px;
-  }
+    /* 较大笔记本 / 普通桌面 */
+    @media (min-width: 1441px) {
+      .panel-val,
+      .panel-watch {
+        width: 260px;
+        max-width: 300px;
+      }
 
-  .idx-name { font-size: 11px; }
-  .idx-price { font-size: 12.5px; }
-  .idx-chg { font-size: 11px; }
-}
+      .idx-grid {
+        grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+      }
+    }
 
-/* 较大笔记本 / 普通桌面 */
-@media (min-width: 1441px) {
-  .panel-val,
-  .panel-watch {
-    width: 300px;
-    max-width: 360px;
-  }
+    /* 超宽屏：真正左右铺开（取消最大宽度限制） */
+    @media (min-width: 1800px) {
+      .main {
+        max-width: none;
+        margin: 0;
+      }
+      
+      .panel-val,
+      .panel-watch {
+        width: 280px;
+        max-width: 320px;
+      }
+    }
 
-  .idx-grid {
-    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  }
-}
-
-/* 超宽屏限制最大宽度，避免过度拉伸 */
-@media (min-width: 1800px) {
-  .main {
-    max-width: 1800px;
-    margin: 0 auto;
-  }
-}
-
-
-
-
-    
-    /* 手机：一行版 名称 现价 涨跌幅，窄体数字保证全显示 */
+    /* 手机：一行版 名称 现价 涨跌幅 */
     @media (max-width: 640px) {
       .idx-grid {
         grid-template-columns: repeat(2, 1fr) !important;
@@ -570,18 +569,13 @@
 
   <div class="main">
     <div class="panel-val" id="panelVal">
-     
+      <div class="panel-title" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+        <span>量化估价查询</span>
+        <span style="font-size:12px;font-weight:500;color:#aaa;white-space:nowrap;">
+          查询统计：<b id="stat-query" style="color:#f0d48a;font-weight:700;">-</b>
+        </span>
+      </div>
 
-   <div class="panel-title" style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
-      <span>量化估价查询</span>
-      <span style="font-size:12px;font-weight:500;color:#aaa;white-space:nowrap;">
-       查询统计：<b id="stat-query" style="color:#f0d48a;font-weight:700;">-</b>
-    </span>
-   </div>
-
-
-      
-      
       <div class="panel-val-body">
         <div class="market-switch">
           <button type="button" class="market-btn active" data-market="cn" id="btnMktCn">A股</button>
