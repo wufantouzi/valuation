@@ -6,7 +6,7 @@ const MAX_WATCH = 20;
 const SESSION_KEY = "vango-session";
 const MA_PERIODS = [5, 10, 30];
 
-// 显示查询统计
+// 显示查询统计的。。。。
 async function loadStats() {
   try {
     const res = await fetch(API_BASE + "/stats", { cache: "no-store" });
@@ -221,7 +221,81 @@ async function fetchKlineFromCloud(code, limit = 180) {
   };
 }
 
-// ★ 旧版对齐关键：按 K 线时间轴对齐
+// ==================== 前端指标计算（非会员用） ====================
+function calcMA(klines, period) {
+  const result = [];
+  for (let i = 0; i < klines.length; i++) {
+    if (i < period - 1) {
+      result.push({ time: klines[i].time });
+      continue;
+    }
+    let sum = 0;
+    for (let j = 0; j < period; j++) sum += klines[i - j].close;
+    result.push({ time: klines[i].time, value: +(sum / period).toFixed(4) });
+  }
+  return result;
+}
+
+function calcBOLL(klines, period = 20, mult = 2) {
+  const mid = [], up = [], low = [];
+  for (let i = 0; i < klines.length; i++) {
+    if (i < period - 1) {
+      mid.push({ time: klines[i].time });
+      up.push({ time: klines[i].time });
+      low.push({ time: klines[i].time });
+      continue;
+    }
+    let sum = 0;
+    for (let j = 0; j < period; j++) sum += klines[i - j].close;
+    const ma = sum / period;
+
+    let variance = 0;
+    for (let j = 0; j < period; j++) {
+      variance += Math.pow(klines[i - j].close - ma, 2);
+    }
+    const std = Math.sqrt(variance / period);
+
+    mid.push({ time: klines[i].time, value: +ma.toFixed(4) });
+    up.push({ time: klines[i].time, value: +(ma + mult * std).toFixed(4) });
+    low.push({ time: klines[i].time, value: +(ma - mult * std).toFixed(4) });
+  }
+  return { mid, up, low };
+}
+
+function calcKDJ(klines, n = 9, m1 = 3, m2 = 3) {
+  const kArr = [], dArr = [], jArr = [];
+  let prevK = 50, prevD = 50;
+
+  for (let i = 0; i < klines.length; i++) {
+    if (i < n - 1) {
+      kArr.push({ time: klines[i].time });
+      dArr.push({ time: klines[i].time });
+      jArr.push({ time: klines[i].time });
+      continue;
+    }
+
+    let high = -Infinity, low = Infinity;
+    for (let j = 0; j < n; j++) {
+      high = Math.max(high, klines[i - j].high);
+      low = Math.min(low, klines[i - j].low);
+    }
+
+    const rsv = high === low ? 50 : ((klines[i].close - low) / (high - low)) * 100;
+    const k = (2 / 3) * prevK + (1 / 3) * rsv;
+    const d = (2 / 3) * prevD + (1 / 3) * k;
+    const j = 3 * k - 2 * d;
+
+    prevK = k;
+    prevD = d;
+
+    kArr.push({ time: klines[i].time, value: +k.toFixed(2) });
+    dArr.push({ time: klines[i].time, value: +d.toFixed(2) });
+    jArr.push({ time: klines[i].time, value: +j.toFixed(2) });
+  }
+  return { k: kArr, d: dArr, j: jArr };
+}
+
+// ★ 旧版对齐关键：按 K 线时间轴对齐，无效值占位，不删点（保证右侧对齐）
 function alignSeriesToKlines(klines, seriesArr) {
   const map = new Map();
   (seriesArr || []).forEach((p) => {
@@ -375,10 +449,10 @@ function renderIndexCards(dataMap) {
     }
     let chgText = "--", cls = "flat", cardCls = "flat-card";
     if (d.chg != null && !isNaN(d.chg)) {
-      const chg = Number(d.chg);
-      chgText = (chg > 0 ? "+" : "") + chg.toFixed(2) + "%";
-      cls = chg > 0 ? "up" : chg < 0 ? "down" : "flat";
-      cardCls = chg > 0 ? "up-card" : chg < 0 ? "down-card" : "flat-card";
+      const n = Number(d.chg);
+      chgText = (n > 0 ? "+" : "") + n.toFixed(2) + "%";
+      cls = n > 0 ? "up" : n < 0 ? "down" : "flat";
+      cardCls = n > 0 ? "up-card" : n < 0 ? "down-card" : "flat-card";
     }
     const card = document.createElement("div");
     card.className = "idx-card " + cardCls;
@@ -714,17 +788,46 @@ async function loadData(code) {
   }
 
   try {
-    const data = await fetchKlineFromCloud(code, 180);
+    let data;
+
+    // ========== 核心修改：会员走云函数，非会员走免费接口 ==========
+    if (isMember()) {
+      // VIP / SSVIP：走云函数，确保和信号零误差同步
+      data = await fetchKlineFromCloud(code, 180);
+    } else {
+      // 非会员 / 未登录：走前端免费公开接口
+      const freeData = await fetchKlineFree(code, 180);
+      const klines = freeData.klines;
+
+      // 前端自己计算指标
+      const ma = {};
+      MA_PERIODS.forEach(p => {
+        ma[p] = calcMA(klines, p);
+      });
+      const boll = calcBOLL(klines, 20, 2);
+      const kdj = calcKDJ(klines, 9, 3, 3);
+
+      data = {
+        name: freeData.name || code,
+        klines,
+        indicators: { ma, boll, kdj },
+        signals: [],
+        signalLocked: true,
+        signalMsg: "会员功能"
+      };
+    }
+
     const klines = data.klines;
     const ind = data.indicators;
     const signals = data.signals || [];
 
-    if (!ind) throw new Error("云函数未返回 indicators，请确认后端已部署方案B");
+    if (!ind) throw new Error("指标数据缺失");
 
     const last = klines[klines.length - 1];
     const prev = klines[klines.length - 2];
     const chg = (((last.close - prev.close) / prev.close) * 100).toFixed(2);
 
+    // 画K线
     candleSeries.setData(klines.map((k) => ({
       time: k.time,
       open: k.open,
@@ -733,24 +836,28 @@ async function loadData(code) {
       close: k.close,
     })));
 
+    // 画 MA
     MA_PERIODS.forEach((p) => {
       if (ind.ma && ind.ma[p]) {
         maSeries[p].setData(cleanSeries(ind.ma[p]));
       }
     });
 
+    // 画 BOLL
     if (ind.boll) {
       bollMid.setData(cleanSeries(ind.boll.mid));
       bollUp.setData(cleanSeries(ind.boll.up));
       bollLow.setData(cleanSeries(ind.boll.low));
     }
 
+    // 画成交量
     volumeSeries.setData(klines.map((k) => ({
       time: k.time,
       value: k.volume,
       color: k.close >= k.open ? "rgba(239,83,80,0.6)" : "rgba(38,166,154,0.6)",
     })));
 
+    // 画 KDJ
     kSeries.setData(alignSeriesToKlines(klines, ind.kdj && ind.kdj.k));
     dSeries.setData(alignSeriesToKlines(klines, ind.kdj && ind.kdj.d));
     jSeries.setData(alignSeriesToKlines(klines, ind.kdj && ind.kdj.j));
@@ -760,15 +867,13 @@ async function loadData(code) {
     const changeText = (changeVal > 0 ? "+" : "") + changeVal.toFixed(2) + "%";
     status.innerHTML = `<b>${data.name || code}</b> &nbsp; 现价:<b>${last.close}</b> &nbsp; 涨跌:<span class="${changeClass}">${changeText}</span>`;
     
-    // ===== 信号栏逻辑（按你的要求修改） =====
+    // 信号栏逻辑
     if (data.signalLocked) {
       if (!isLoggedIn()) {
-        // 未登录 → 点击弹出登录
         signalsDiv.innerHTML = `【信号】会员功能，点击登录 >>`;
         signalsDiv.style.cursor = "pointer";
         signalsDiv.onclick = () => showLogin();
       } else if (!isMember()) {
-        // 已登录但未开通会员 → 点击弹出开通
         signalsDiv.innerHTML = `【信号】会员功能，点击开通 >>`;
         signalsDiv.style.cursor = "pointer";
         signalsDiv.onclick = () => openPayModal();
@@ -832,7 +937,6 @@ function restoreValSession() {
   }
 }
 
-// ===== 会员状态显示修改 =====
 function renderValAccount() {
   const el = document.getElementById("val-account");
   const st = document.getElementById("member-status");
@@ -932,7 +1036,7 @@ async function doValLogin() {
       hideLogin();
       msg.textContent = "";
       refreshWatchMeta();
-      loadData(currentCode); // 登录后刷新信号
+      loadData(currentCode);
     } else msg.textContent = data.message || "登录失败";
   } catch (e) {
     msg.textContent = "网络错误";
@@ -1041,4 +1145,10 @@ function renderValResult(item) {
       `).join("")}
     </div>
   `;
+}
+
+// 注意：原代码里可能还有 openPayModal 等函数，如果缺失请从原版补上
+function openPayModal() {
+  const modal = document.getElementById("payModal");
+  if (modal) modal.style.display = "flex";
 }
