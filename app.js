@@ -474,24 +474,29 @@ async function fetchUSIndex(symbol) {
   } catch (e) { return null; }
 }
 
+
+
+
 async function fetchTencentBatch(codes) {
   const map = {};
   const batchSize = 55;
   const h = ["qt", "gtimg", "cn"].join(".");
+  const decoder = new TextDecoder("gbk");
   const tasks = [];
   for (let i = 0; i < codes.length; i += batchSize) {
     const chunk = codes.slice(i, i + batchSize);
     const url = "https://" + h + "/q=" + chunk.join(",");
     tasks.push((async () => {
       try {
-        let text = "";
+        let buf;
         try {
-          const r = await fetch(url, { mode: "cors", cache: "no-store" });
-          text = await r.text();
+          const r = await fetchWithTimeout(url, { mode: "cors", cache: "no-store" }, 3000);
+          buf = await r.arrayBuffer();
         } catch (err) {
           const r2 = await fetchWithProxy(url);
-          text = await r2.text();
+          buf = await r2.arrayBuffer();
         }
+        const text = decoder.decode(buf);
         text.split(";").forEach(line => {
           const m = line.match(/v_(\w+)="([^"]+)"/);
           if (!m) return;
@@ -509,6 +514,74 @@ async function fetchTencentBatch(codes) {
   }
   await Promise.all(tasks);
   return map;
+}
+
+window._latestTxMap = {};
+window._latestYahooMap = {};
+
+function closeSectorModal() {
+  const m = document.getElementById("sectorModal");
+  if (m) m.style.display = "none";
+}
+
+function openSectorDetail(secKey, secName) {
+  const modal = document.getElementById("sectorModal");
+  const titleEl = document.getElementById("sectorModalTitle");
+  const listEl = document.getElementById("sectorModalList");
+  if (!modal || !listEl) return;
+
+  titleEl.textContent = secName + " · 成分股表现";
+  modal.style.display = "flex";
+
+  const rows = [];
+  if (CN_BASKETS[secKey]) {
+    CN_BASKETS[secKey].forEach(rawCode => {
+      const q = window._latestTxMap["s_" + rawCode];
+      const pureCode = rawCode.replace(/^(sh|sz)/i, "");
+      if (q && !isNaN(q.chg)) {
+        rows.push({
+          name: q.name || pureCode,
+          code: pureCode,
+          price: Number(q.price).toFixed(2),
+          rawPct: q.chg
+        });
+      }
+    });
+  } else {
+    const syms = secKey === "EU_AVG7"
+      ? ["^FTSE","^GDAXI","^FCHI","FTSEMIB.MI","^IBEX","^AEX","^SSMI"]
+      : (GLOBAL_BASKETS[secKey] || []);
+    syms.forEach(sym => {
+      const q = window._latestYahooMap[sym];
+      if (q && !isNaN(q.chg)) {
+        rows.push({
+          name: YAHOO_NAME_MAP[sym] || sym,
+          code: sym,
+          price: Number(q.price).toFixed(2),
+          rawPct: q.chg
+        });
+      }
+    });
+  }
+
+  if (!rows.length) {
+    listEl.innerHTML = '<div style="text-align:center;color:#8a8f99;padding:30px 0;font-size:13px;">数据加载中，请稍候再点开...</div>';
+    return;
+  }
+
+  rows.sort((a, b) => b.rawPct - a.rawPct);
+  listEl.innerHTML = rows.map(r => {
+    const color = r.rawPct > 0 ? "#ef5350" : r.rawPct < 0 ? "#26a69a" : "#9ca3af";
+    const pctText = (r.rawPct > 0 ? "+" : "") + r.rawPct.toFixed(2) + "%";
+    const line = [];
+    line.push(`<div onclick="closeSectorModal();switchStock('${r.code}');if(typeof switchAppTab==='function')switchAppTab('chart');" `);
+    line.push('style="display:grid;grid-template-columns:1fr 74px 74px;align-items:center;padding:10px 8px;border-bottom:1px solid #1e2433;cursor:pointer;">');
+    line.push(`<div><div style="font-size:13px;font-weight:700;color:#fff;">${r.name}</div><div style="font-size:11px;color:#8a8f99;">${r.code}</div></div>`);
+    line.push(`<div style="text-align:right;font-size:13px;font-weight:700;color:#e5e7eb;">${r.price}</div>`);
+    line.push(`<div style="text-align:right;font-size:13px;font-weight:700;color:${color};">${pctText}</div>`);
+    line.push('</div>');
+    return line.join("");
+  }).join("");
 }
 
 function renderIndexCards(dataMap) {
@@ -534,7 +607,12 @@ function renderIndexCards(dataMap) {
       }
 
       const hlCls = item.isHighlight ? " highlight-card" : "";
-      const clickAttr = item.kline ? `onclick="switchStock('${item.kline}');if(typeof switchAppTab==='function')switchAppTab('chart');"` : "";
+      let clickAttr = "";
+      if (item.isSector) {
+        clickAttr = `onclick="openSectorDetail('${item.key}','${item.name}')"`;
+      } else if (item.kline) {
+        clickAttr = `onclick="switchStock('${item.kline}');if(typeof switchAppTab==='function')switchAppTab('chart');"`;
+      }
       out.push(`<div class="idx-card${hlCls}" ${clickAttr}>`);
       out.push(`<div class="idx-name">${item.name}</div>`);
       if (!item.isSector) out.push(`<div class="idx-price">${priceText}</div>`);
@@ -549,6 +627,17 @@ function renderIndexCards(dataMap) {
   const t = document.getElementById("idxUpdateTime");
   if (t) t.textContent = "更新于 " + new Date().toTimeString().slice(0, 8);
 }
+
+
+
+
+
+
+
+
+
+
+
 
 
 let lastIndicesLoadTime = 0;
@@ -593,6 +682,9 @@ async function loadIndices(force = false) {
 
   // 1. 先拉取国内 A股指数 + A股12大核心产业 + BTC，0.3秒立刻上屏
   const [btc, txMap] = await Promise.all([fetchBTC(), fetchTencentBatch([...allTxCodes])]);
+
+  window._latestTxMap = txMap;
+  
   if (btc) result.BTC = btc;
   GLOBAL_GROUPS.forEach(g => g.list.forEach(item => {
     if (item.tx && txMap[item.tx]) result[item.key] = txMap[item.tx];
@@ -627,6 +719,8 @@ async function loadIndices(force = false) {
     await Promise.all(batch.map(async sym => {
       const res = await fetchUSIndex(sym);
       if (res) yahooQuoteMap[sym] = res;
+      window._latestYahooMap = yahooQuoteMap;
+      
     }));
     flushRender();
   }
