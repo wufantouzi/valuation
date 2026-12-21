@@ -8,6 +8,7 @@ const SESSION_KEY = "vango-session";
 const MA_PERIODS = new Array(5, 10, 30);  // 均线赋值
 
 
+
 let chart, volumeChart, kdjChart;
 let candleSeries, maSeries = {};
 let bollMid, bollUp, bollLow, volumeSeries, kSeries, dSeries, jSeries;
