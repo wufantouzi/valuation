@@ -4,7 +4,6 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>WuFan 量化估值查询</title>
-  <link href="https://googleapis.com" rel="stylesheet">
   <script src="lightweight-charts.standalone.production.js"></script>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -141,7 +140,6 @@
       background-color: rgba(59, 130, 246, 0.12);
       font-weight: 600;
     }
-
     .stock-hero-card {
       background-color: #161b26;
       border: 1px solid #262d3d;
@@ -151,38 +149,98 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      gap: 10px;
       flex-shrink: 0;
     }
     #status {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
       font-size: 13px;
       color: #e5e7eb;
-      line-height: 1.5;
     }
-    #status b { font-size: 16px; color: #ffffff; }
-    #status .up { color: #ef5350; font-weight: 700; }
-    #status .down { color: #26a69a; font-weight: 700; }
-    #status .flat { color: #9ca3af; }
+    .hero-stock-name {
+      font-size: 16px;
+      font-weight: 800;
+      color: #ffffff;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .hero-price-row {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+    .hero-price {
+      font-size: 22px;
+      font-weight: 800;
+      line-height: 1.1;
+    }
+    .hero-price.up, #status .up { color: #ef5350; }
+    .hero-price.down, #status .down { color: #26a69a; }
+    .hero-price.flat, #status .flat { color: #e5e7eb; }
+
+    .hero-chg {
+      font-size: 13px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+    .hero-chg.up { color: #ef5350; background: rgba(239, 83, 80, 0.15); }
+    .hero-chg.down { color: #26a69a; background: rgba(38, 166, 154, 0.15); }
+    .hero-chg.flat { color: #9ca3af; background: rgba(156, 163, 175, 0.12); }
 
     .hero-badges {
       display: flex;
       flex-direction: column;
-      gap: 5px;
+      gap: 6px;
       align-items: flex-end;
+      flex-shrink: 0;
+    }
+    .badge-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
     }
     .status-pill {
       font-size: 11px;
-      padding: 3px 8px;
+      height: 24px;
+      line-height: 22px;
+      padding: 0 8px;
       border-radius: 5px;
       background-color: #0f131a;
       border: 1px solid #2d3548;
-      color: #cbd5e1;
-      cursor: pointer;
+      color: #9ca3af;
       white-space: nowrap;
     }
+    .status-pill.logged {
+      border-color: rgba(16, 185, 129, 0.45);
+      color: #34d399;
+      background-color: rgba(16, 185, 129, 0.1);
+    }
+    .status-pill.action-login {
+      border-color: #3b82f6;
+      color: #60a5fa;
+      background-color: rgba(59, 130, 246, 0.15);
+      cursor: pointer;
+    }
+    .status-pill.action-logout {
+      border-color: rgba(239, 68, 68, 0.45);
+      color: #f87171;
+      background-color: rgba(239, 68, 68, 0.12);
+      cursor: pointer;
+    }
     .status-pill.gold-pill {
-      border-color: rgba(245, 158, 11, 0.5);
+      width: 100%;
+      text-align: center;
+      border-color: rgba(245, 158, 11, 0.55);
       color: #fbbf24;
-      background-color: rgba(245, 158, 11, 0.1);
+      background-color: rgba(245, 158, 11, 0.12);
+      cursor: pointer;
+      font-weight: 600;
     }
 
     .action-strip {
@@ -220,11 +278,8 @@
     #main-chart { flex: 3.4 1 0; min-height: 150px; width: 100%; }
     #volume-chart { flex: 1 1 0; min-height: 55px; width: 100%; border-top: 1px solid #222836; }
     #kdj-chart { flex: 1 1 0; min-height: 55px; width: 100%; border-top: 1px solid #222836; }
-    .idx-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 8px;
-    }
+
+    .idx-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
     .idx-card {
       background-color: #161b26;
       border: 1px solid #262d3d;
@@ -232,31 +287,15 @@
       padding: 10px;
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
       gap: 6px;
     }
     .idx-card.up-card { border-left: 3px solid #ef5350; }
     .idx-card.down-card { border-left: 3px solid #26a69a; }
     .idx-card.flat-card { border-left: 3px solid #4b5563; }
     .idx-name { font-size: 12px; color: #9ca3af; }
-    .idx-row {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 4px;
-    }
-    .idx-price {
-      font-size: 15px;
-      font-weight: 700;
-      color: #ffffff;
-      font-family: "Barlow Semi Condensed", sans-serif;
-    }
-    .idx-chg {
-      font-size: 12px;
-      font-weight: 600;
-      padding: 2px 6px;
-      border-radius: 4px;
-    }
+    .idx-row { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; }
+    .idx-price { font-size: 15px; font-weight: 700; color: #ffffff; }
+    .idx-chg { font-size: 12px; font-weight: 600; padding: 2px 6px; border-radius: 4px; }
     .idx-chg.up { color: #ef5350; background: rgba(239, 83, 80, 0.14); }
     .idx-chg.down { color: #26a69a; background: rgba(38, 166, 154, 0.14); }
     .idx-chg.flat { color: #9ca3af; background: rgba(156, 163, 175, 0.12); }
@@ -268,116 +307,55 @@
       padding: 14px;
       margin-bottom: 12px;
     }
-    .market-switch {
-      display: flex;
-      gap: 8px;
-      margin-bottom: 10px;
-    }
+    .market-switch { display: flex; gap: 8px; margin-bottom: 10px; }
     .market-btn {
-      flex: 1;
-      height: 34px;
-      line-height: 34px;
-      text-align: center;
-      border-radius: 8px;
-      border: 1px solid #262d3d;
-      background-color: #0f131a;
-      color: #9ca3af;
-      font-size: 13px;
-      cursor: pointer;
+      flex: 1; height: 34px; line-height: 34px; text-align: center;
+      border-radius: 8px; border: 1px solid #262d3d; background-color: #0f131a;
+      color: #9ca3af; font-size: 13px; cursor: pointer;
     }
     .market-btn.active {
-      border-color: #f59e0b;
-      color: #fbbf24;
-      background-color: rgba(245, 158, 11, 0.15);
-      font-weight: 600;
+      border-color: #f59e0b; color: #fbbf24;
+      background-color: rgba(245, 158, 11, 0.15); font-weight: 600;
     }
-    .search-row {
-      display: flex;
-      gap: 8px;
-    }
+    .search-row { display: flex; gap: 8px; }
     .search-row input {
-      flex: 1;
-      height: 38px;
-      background-color: #0f131a;
-      border: 1px solid #262d3d;
-      border-radius: 8px;
-      padding: 0 12px;
-      color: #fff;
-      font-size: 13px;
+      flex: 1; height: 38px; background-color: #0f131a;
+      border: 1px solid #262d3d; border-radius: 8px; padding: 0 12px;
+      color: #fff; font-size: 13px;
     }
     .btn-gold {
-      height: 38px;
-      padding: 0 16px;
+      height: 38px; padding: 0 16px;
       background-color: rgba(245, 158, 11, 0.18);
-      border: 1px solid #f59e0b;
-      color: #fbbf24;
-      border-radius: 8px;
-      font-size: 13px;
-      font-weight: 600;
-      cursor: pointer;
+      border: 1px solid #f59e0b; color: #fbbf24;
+      border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer;
     }
     #val-status { font-size: 12px; color: #9ca3af; margin-top: 8px; }
     #val-result, #val-paywall {
-      display: none;
-      background-color: #161b26;
-      border: 1px solid #262d3d;
-      border-radius: 12px;
-      padding: 14px;
-      margin-bottom: 12px;
+      display: none; background-color: #161b26; border: 1px solid #262d3d;
+      border-radius: 12px; padding: 14px; margin-bottom: 12px;
     }
-    .val-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      margin-top: 10px;
-    }
-    .val-cell {
-      background-color: #0f131a;
-      border: 1px solid #222938;
-      padding: 8px 10px;
-      border-radius: 8px;
-    }
+    .val-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+    .val-cell { background-color: #0f131a; border: 1px solid #222938; padding: 8px 10px; border-radius: 8px; }
     .val-cell .k { font-size: 11px; color: #8a8f99; }
     .val-cell .v { font-size: 14px; font-weight: 700; color: #f3f4f6; margin-top: 2px; }
-
-    .val-tip {
-      font-size: 12px;
-      line-height: 1.65;
-      color: #8a8f99;
-    }
+    .val-tip { font-size: 12px; line-height: 1.65; color: #8a8f99; }
     .val-tip p { margin-bottom: 6px; }
     .val-tip strong { color: #fbbf24; font-size: 13px; }
 
     .alert-badge-header {
-      width: 56%;
-      height: 38px;
-      margin: 0 auto 6px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      background-color: rgba(245, 158, 11, 0.18);
-      border: 1px solid #f59e0b;
-      border-radius: 8px;
-      color: #ffffff;
-      font-size: 15px;
-      font-weight: 700;
+      width: 56%; height: 38px; margin: 0 auto 6px;
+      display: flex; align-items: center; justify-content: center;
+      background-color: rgba(245, 158, 11, 0.18); border: 1px solid #f59e0b;
+      border-radius: 8px; color: #ffffff; font-size: 15px; font-weight: 700;
     }
     .watch-head {
-      display: grid;
-      grid-template-columns: 74px 1fr 68px 30px;
-      padding: 8px 10px;
-      font-size: 12px;
-      color: #8a8f99;
-      border-bottom: 1px solid #262d3d;
+      display: grid; grid-template-columns: 74px 1fr 68px 30px;
+      padding: 8px 10px; font-size: 12px; color: #8a8f99; border-bottom: 1px solid #262d3d;
     }
     .watch-item {
-      display: grid;
-      grid-template-columns: 74px 1fr 68px 30px;
-      align-items: center;
-      padding: 12px 10px;
-      border-bottom: 1px solid #1e2433;
-      font-size: 13px;
-      cursor: pointer;
+      display: grid; grid-template-columns: 74px 1fr 68px 30px;
+      align-items: center; padding: 12px 10px; border-bottom: 1px solid #1e2433;
+      font-size: 13px; cursor: pointer;
     }
     .watch-item.active { background-color: rgba(59, 130, 246, 0.12); }
     .watch-item .code { color: #ffffff; font-weight: 600; }
@@ -389,85 +367,41 @@
     .watch-item .remove { color: #ef4444; text-align: center; font-size: 16px; }
 
     .bottom-tabbar {
-      position: fixed;
-      bottom: 0;
-      left: 50%;
-      transform: translateX(-50%);
-      width: 100%;
-      max-width: 480px;
-      height: 54px;
-      background-color: #12161f;
-      border-top: 1px solid #222938;
-      display: flex;
-      padding-bottom: env(safe-area-inset-bottom);
-      z-index: 100;
+      position: fixed; bottom: 0; left: 50%; transform: translateX(-50%);
+      width: 100%; max-width: 480px; height: 54px;
+      background-color: #12161f; border-top: 1px solid #222938;
+      display: flex; padding-bottom: env(safe-area-inset-bottom); z-index: 100;
     }
     .tab-btn {
-      flex: 1;
-      background: transparent;
-      border: none;
-      color: #7c8594;
-      font-size: 13px;
-      font-weight: 500;
-      cursor: pointer;
-      display: flex;
-      align-items: center;
-      justify-content: center;
+      flex: 1; background: transparent; border: none; color: #7c8594;
+      font-size: 13px; font-weight: 500; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
     }
-    .tab-btn.active {
-      color: #3b82f6;
-      font-weight: 700;
-    }
+    .tab-btn.active { color: #3b82f6; font-weight: 700; }
 
     #login-modal, #payModal {
-      display: none;
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.78);
-      z-index: 999;
-      place-items: center;
-      justify-content: center;
-      align-items: center;
-      padding: 16px;
+      display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.78);
+      z-index: 999; place-items: center; justify-content: center; align-items: center; padding: 16px;
     }
     .modal-card {
-      background-color: #161b26;
-      border: 1px solid #2e374a;
-      border-radius: 14px;
-      padding: 22px 20px;
-      width: 100%;
-      max-width: 360px;
-      position: relative;
-      text-align: center;
+      background-color: #161b26; border: 1px solid #2e374a; border-radius: 14px;
+      padding: 22px 20px; width: 100%; max-width: 360px; position: relative; text-align: center;
     }
     .modal-card h3 { color: #fbbf24; margin-bottom: 14px; font-size: 17px; }
     .modal-card input {
-      width: 100%;
-      height: 40px;
-      background-color: #0f131a;
-      border: 1px solid #2d3648;
-      border-radius: 8px;
-      padding: 0 12px;
-      color: #fff;
-      font-size: 14px;
-      margin-bottom: 10px;
+      width: 100%; height: 40px; background-color: #0f131a; border: 1px solid #2d3648;
+      border-radius: 8px; padding: 0 12px; color: #fff; font-size: 14px; margin-bottom: 10px;
     }
     .login-row { display: flex; gap: 8px; }
     .login-row input { flex: 1; }
     #login-msg { font-size: 12px; color: #fbbf24; min-height: 18px; margin-bottom: 6px; }
-    .close-btn {
-      position: absolute;
-      right: 14px;
-      top: 10px;
-      font-size: 24px;
-      color: #8a8f99;
-      cursor: pointer;
-    }
+    .close-btn { position: absolute; right: 14px; top: 10px; font-size: 24px; color: #8a8f99; cursor: pointer; }
   </style>
 </head>
-<body>
+
+
+  <body>
   <div class="app-container">
-    <!-- 页面1：全球市场概览 -->
     <div id="page-global" class="tab-page">
       <div class="page-header">
         <div class="page-header-left">
@@ -478,14 +412,12 @@
       <div class="idx-grid" id="idxGrid"></div>
     </div>
 
-    <!-- 页面2：日线行情（默认首页） -->
     <div id="page-chart" class="tab-page active">
       <div class="page-header">
         <div class="page-header-left">
           <span class="page-title">日线行情图</span>
           <span class="page-sub">WuFan 量化</span>
         </div>
-        <span class="page-sub" id="member-status">未登录</span>
       </div>
 
       <div class="top-search-bar">
@@ -499,9 +431,12 @@
       <div class="stock-hero-card">
         <div id="status">正在加载...</div>
         <div class="hero-badges">
-          <span class="status-pill" id="heroLoginPill" onclick="showLogin()">登录:未登录</span>
+          <div class="badge-row">
+            <span class="status-pill" id="heroLoginState">未登录</span>
+            <span class="status-pill action-login" id="heroLoginBtn" onclick="showLogin()">登录</span>
+            <span class="status-pill action-logout" id="btnLogout" style="display:none;">退出</span>
+          </div>
           <span class="status-pill gold-pill" id="heroVipPill" onclick="openPayModal()">会员:未开通</span>
-          <span class="status-pill" id="btnLogout" style="display:none;color:#ef4444;">退出</span>
         </div>
       </div>
 
@@ -517,7 +452,6 @@
       </div>
     </div>
 
-    <!-- 页面3：量化估价查询 -->
     <div id="page-val" class="tab-page">
       <div class="page-header">
         <div class="page-header-left">
@@ -557,7 +491,6 @@
       </div>
     </div>
 
-    <!-- 页面4：自选股管理 -->
     <div id="page-watch" class="tab-page">
       <div class="alert-badge-header">自选股监控</div>
       <div style="text-align:center;font-size:12px;color:#8a8f99;margin-bottom:12px;">
@@ -572,7 +505,6 @@
       </div>
     </div>
 
-    <!-- 底部固定 4 栏导航 -->
     <div class="bottom-tabbar">
       <button type="button" class="tab-btn" data-target="global" onclick="switchAppTab('global')">全球</button>
       <button type="button" class="tab-btn active" data-target="chart" onclick="switchAppTab('chart')">行情</button>
@@ -581,11 +513,10 @@
     </div>
   </div>
 
-  <!-- 隐藏的兼容按钮占位，防止 app.js 绑定事件报错 -->
+  <span id="member-status" style="display:none;"></span>
   <button type="button" id="btnLoginTop" style="display:none;"></button>
   <div id="mobileTabs" style="display:none;"></div>
 
-  <!-- 登录弹窗 -->
   <div id="login-modal">
     <div class="modal-card">
       <h3>手机号登录</h3>
@@ -600,7 +531,6 @@
     </div>
   </div>
 
-  <!-- 扫码开通弹窗 -->
   <div id="payModal">
     <div class="modal-card">
       <span class="close-btn" onclick="closePayModal()">&times;</span>
@@ -615,7 +545,7 @@
     </div>
   </div>
 
-  <script src="app.js"></script>
+    <script src="app.js"></script>
   <script>
     function switchAppTab(tabKey) {
       document.querySelectorAll('.tab-page').forEach(p => p.classList.remove('active'));
@@ -672,17 +602,47 @@
     const _origRenderValAccount = window.renderValAccount;
     window.renderValAccount = function() {
       if (typeof _origRenderValAccount === 'function') _origRenderValAccount();
-      const loginPill = document.getElementById('heroLoginPill');
+      const stateEl = document.getElementById('heroLoginState');
+      const loginBtn = document.getElementById('heroLoginBtn');
+      const logoutBtn = document.getElementById('btnLogout');
       const vipPill = document.getElementById('heroVipPill');
+
       if (typeof isLoggedIn === 'function' && isLoggedIn()) {
-        if (loginPill) loginPill.textContent = '登录:已登录';
+        if (stateEl) {
+          stateEl.textContent = '已登录';
+          stateEl.classList.add('logged');
+        }
+        if (loginBtn) loginBtn.style.display = 'none';
+        if (logoutBtn) logoutBtn.style.display = 'inline-block';
         const lvl = (valUser && valUser.level && valUser.level !== 'none') ? valUser.level.toUpperCase() : '未开通';
         if (vipPill) vipPill.textContent = '会员:' + lvl;
       } else {
-        if (loginPill) loginPill.textContent = '登录:未登录';
+        if (stateEl) {
+          stateEl.textContent = '未登录';
+          stateEl.classList.remove('logged');
+        }
+        if (loginBtn) loginBtn.style.display = 'inline-block';
+        if (logoutBtn) logoutBtn.style.display = 'none';
         if (vipPill) vipPill.textContent = '会员:未开通';
       }
     };
+
+    const statusObserver = new MutationObserver(() => {
+      const st = document.getElementById('status');
+      if (!st || st.dataset.formatted === '1') return;
+      const text = st.textContent || '';
+      const m = text.match(/^(.+?)\s+现价:([0-9.]+)\s+涨跌:([+-]?[0-9.]+%)/);
+      if (m) {
+        const [, name, price, chg] = m;
+        const num = parseFloat(chg);
+        const cls = num > 0 ? 'up' : num < 0 ? 'down' : 'flat';
+        st.dataset.formatted = '1';
+        st.innerHTML = `<div class="hero-stock-name">${name}</div><div class="hero-price-row"><span class="hero-price ${cls}">${price}</span><span class="hero-chg ${cls}">${chg}</span></div>`;
+        setTimeout(() => { st.dataset.formatted = '0'; }, 50);
+      }
+    });
+    const stTarget = document.getElementById('status');
+    if (stTarget) statusObserver.observe(stTarget, { childList: true, characterData: true, subtree: true });
 
     document.addEventListener('click', function(e) {
       const item = e.target.closest('.watch-item');
