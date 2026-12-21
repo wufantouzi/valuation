@@ -14,8 +14,6 @@ let valMarket = "cn";
 let valUser = null;
 let syncing = false;
 
-
-
 async function loadStats() {
   try {
     const res = await fetch(API_BASE + "/stats", { cache: "no-store" });
@@ -32,6 +30,9 @@ const CORS_PROXIES = [
   (url) => "https://allorigins.win" + encodeURIComponent(url),
   (url) => "https://corsproxy.io?" + encodeURIComponent(url),
 ];
+
+
+
 
 
 async function fetchWithTimeout(url, options = {}, timeout = 3000) {
