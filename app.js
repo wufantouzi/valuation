@@ -789,11 +789,15 @@ function initCharts() {
     priceLineVisible: false, lastValueVisible: true,
   });
 
-  const maColors = ["#f5c542", "#2196f3", "#ab47bc"];
+  
+
+  const maColors = new Array("#f5c542", "#2196f3", "#ab47bc");
   MA_PERIODS.forEach((p, i) => {
-    maSeries[p] = chart.addLineSeries({ color: maColors[i % 3], lineWidth: 1, title: "MA" + p, lastValueVisible: true, priceLineVisible: false });
+    maSeries[p] = chart.addLineSeries({ color: maColors[i % 3], lineWidth: 1, title: "M" + (i + 1), lastValueVisible: true, priceLineVisible: false });
   });
 
+
+  
   bollMid = chart.addLineSeries({ color: "#f5c542", lineWidth: 2, title: "BOLL中", lastValueVisible: true, priceLineVisible: false });
   bollUp = chart.addLineSeries({ color: "#9e9e9e", lineWidth: 1, lineStyle: 2, title: "BOLL上", lastValueVisible: true, priceLineVisible: false });
   bollLow = chart.addLineSeries({ color: "#9e9e9e", lineWidth: 1, lineStyle: 2, title: "BOLL下", lastValueVisible: true, priceLineVisible: false });
