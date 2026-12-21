@@ -16,6 +16,8 @@
       -webkit-tap-highlight-color: transparent;
     }
 
+
+    
     .app-container {
       width: 100%;
       max-width: 480px;
@@ -601,6 +603,12 @@
       if (targetPage) targetPage.classList.add('active');
       if (targetBtn) targetBtn.classList.add('active');
 
+      if (tabKey === 'global' && typeof loadIndices === 'function') {
+        loadIndices();
+      }
+
+
+      
       if (tabKey === 'chart' && typeof resizeCharts === 'function') {
         setTimeout(resizeCharts, 60);
       }
