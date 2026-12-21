@@ -253,7 +253,8 @@
       font-weight: 600;
     }
 
-    .action-strip {
+
+        .action-strip {
       background-color: #161b26;
       border: 1px solid #262d3d;
       border-left: 3px solid #f59e0b;
@@ -261,14 +262,18 @@
       padding: 8px 10px;
       font-size: 12px;
       font-weight: 600;
+      line-height: 1.5;
       color: #fbbf24;
       margin-bottom: 6px;
       flex-shrink: 0;
       cursor: pointer;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      white-space: nowrap;
+      white-space: normal;
+      word-break: break-word;
     }
+
+
+
+    
     .action-strip.blue-strip {
       border-left-color: #3b82f6;
       color: #60a5fa;
