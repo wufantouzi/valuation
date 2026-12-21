@@ -1123,7 +1123,26 @@ function renderValAccount() {
   if (btnOutVal) btnOutVal.style.display = "inline-block";
 }
 
+
+
 function logout() {
+  const modal = document.getElementById("logoutModal");
+  if (modal) {
+    modal.style.display = "flex";
+    return;
+  }
+  if (window.confirm("是否确定退出登录？")) {
+    confirmDoLogout();
+  }
+}
+
+function closeLogoutModal() {
+  const modal = document.getElementById("logoutModal");
+  if (modal) modal.style.display = "none";
+}
+
+function confirmDoLogout() {
+  closeLogoutModal();
   valUser = null;
   localStorage.removeItem(SESSION_KEY);
   renderValAccount();
@@ -1135,6 +1154,11 @@ function logout() {
   loadData(currentCode);
   refreshWatchMeta();
 }
+
+
+
+
+
 
 function showLogin() { document.getElementById("login-modal").style.display = "grid"; }
 function hideLogin() { document.getElementById("login-modal").style.display = "none"; }
