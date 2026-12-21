@@ -913,7 +913,20 @@ async function loadData(code) {
     const chg = prev.close ? (((last.close - prev.close) / prev.close) * 100).toFixed(2) : "0.00";
 
     candleSeries.setData(klines.map(k => ({ time: k.time, open: k.open, high: k.high, low: k.low, close: k.close })));
-    MA_PERIODS.forEach(p => { if (ind.ma && ind.ma[p]) maSeries[p].setData(cleanSeries(ind.ma[p])); });
+
+
+        const maKeyList = ["m1", "m2", "m3"];
+     MA_PERIODS.forEach((p, idx) => {
+      if (!ind.ma || !maSeries[p]) return;
+      const mKey = maKeyList[idx];
+      const rawMa = ind.ma[mKey] || ind.ma[mKey.toUpperCase()] || ind.ma[p] || ind.ma[String(p)] || ind.ma["ma" + p];
+      if (rawMa) maSeries[p].setData(cleanSeries(rawMa));
+     });
+
+
+
+
+    
     if (ind.boll) {
       bollMid.setData(cleanSeries(ind.boll.mid));
       bollUp.setData(cleanSeries(ind.boll.up));
