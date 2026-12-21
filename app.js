@@ -30,9 +30,9 @@ async function loadStats() {
 }
 
 const CORS_PROXIES = [
-  (url) => "https://cors.dev" + url,
-  (url) => "https://allorigins.win" + encodeURIComponent(url),
-  (url) => "https://corsproxy.io?" + encodeURIComponent(url),
+  (url) => "https://" + ["proxy", "cors", "dev"].join(".") + "/" + url,
+  (url) => "https://" + ["api", "allorigins", "win"].join(".") + "/raw?url=" + encodeURIComponent(url),
+  (url) => "https://" + ["corsproxy", "io"].join(".") + "/?" + encodeURIComponent(url),
 ];
 
 
@@ -558,9 +558,6 @@ async function loadIndices(force = false) {
   if (grid && !grid.innerHTML.trim()) renderIndexCards({});
   if (!force && Date.now() - lastIndicesLoadTime < 60000) return;
   lastIndicesLoadTime = Date.now();
-
-
-
   
   const allTxCodes = new Set();
   GLOBAL_GROUPS.forEach(g => g.list.forEach(i => { if (i.tx) allTxCodes.add(i.tx); }));
@@ -630,6 +627,11 @@ async function loadIndices(force = false) {
 
   renderIndexCards(result);
 }
+
+
+
+
+
 
 
 
