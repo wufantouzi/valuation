@@ -14,6 +14,8 @@ let valMarket = "cn";
 let valUser = null;
 let syncing = false;
 
+
+
 async function loadStats() {
   try {
     const res = await fetch(API_BASE + "/stats", { cache: "no-store" });
@@ -31,19 +33,40 @@ const CORS_PROXIES = [
   (url) => "https://corsproxy.io?" + encodeURIComponent(url),
 ];
 
+
+async function fetchWithTimeout(url, options = {}, timeout = 3000) {
+  const controller = new AbortController();
+  const id = setTimeout(() => controller.abort(), timeout);
+  try {
+    const res = await fetch(url, { ...options, signal: controller.signal });
+    clearTimeout(id);
+    return res;
+  } catch (e) {
+    clearTimeout(id);
+    throw e;
+  }
+}
+
 async function fetchWithProxy(url) {
   try {
-    const res = await fetch(url, { mode: "cors", cache: "no-store" });
+    const res = await fetchWithTimeout(url, { mode: "cors", cache: "no-store" }, 2500);
     if (res.ok) return res;
   } catch (e) {}
   for (const proxy of CORS_PROXIES) {
     try {
-      const res = await fetch(proxy(url), { cache: "no-store" });
+      const res = await fetchWithTimeout(proxy(url), { cache: "no-store" }, 3500);
       if (res.ok) return res;
     } catch (e) {}
   }
-  throw new Error("所有数据源均失败");
+  throw new Error("数据源超时");
 }
+
+
+
+
+
+
+
 
 function normalizeTime(t) {
   if (t == null) return "";
@@ -522,10 +545,18 @@ function renderIndexCards(dataMap) {
   if (t) t.textContent = "更新于 " + new Date().toTimeString().slice(0, 8);
 }
 
-async function loadIndices() {
+
+let lastIndicesLoadTime = 0;
+
+async function loadIndices(force = false) {
   const grid = document.getElementById("idxGrid");
   if (grid && !grid.innerHTML.trim()) renderIndexCards({});
+  if (!force && Date.now() - lastIndicesLoadTime < 60000) return;
+  lastIndicesLoadTime = Date.now();
 
+
+
+  
   const allTxCodes = new Set();
   GLOBAL_GROUPS.forEach(g => g.list.forEach(i => { if (i.tx) allTxCodes.add(i.tx); }));
   Object.values(CN_BASKETS).flat().forEach(c => allTxCodes.add("s_" + c));
@@ -1128,7 +1159,6 @@ window.onload = () => {
 
   loadData(currentCode);
   refreshWatchMeta();
-  loadIndices();
-  setInterval(loadIndices, 30 * 1000);
+ 
   loadStats();
 };
