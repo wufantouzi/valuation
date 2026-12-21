@@ -1051,10 +1051,10 @@ async function loadData(code) {
       signalsDiv.onclick = null;
     } else if (data.signalLocked) {
       if (!isLoggedIn()) {
-        signalsDiv.textContent = "【信号】TOKEN功能，点此处登录 >>";
+        signalsDiv.textContent = "【信号】会员功能，点此处登录 >>";
         signalsDiv.onclick = () => showLogin();
       } else if (!isMember()) {
-        signalsDiv.textContent = "【信号】TOKEN功能，点此处开通 >>";
+        signalsDiv.textContent = "【信号】会员功能，点此处开通 >>";
         signalsDiv.onclick = () => openPayModal();
       } else {
         signalsDiv.textContent = "【信号】暂无明显信号";
