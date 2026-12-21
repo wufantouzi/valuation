@@ -1,3 +1,5 @@
+<!--  【HTML 第 1 段 / 共 5 段】：文档头与主容器、头部、搜索栏 CSS   -->
+
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -140,7 +142,10 @@
       background-color: rgba(59, 130, 246, 0.12);
       font-weight: 600;
     }
-    .stock-hero-card {
+
+
+
+        .stock-hero-card {
       background-color: #161b26;
       border: 1px solid #262d3d;
       border-radius: 10px;
@@ -279,26 +284,64 @@
     #volume-chart { flex: 1 1 0; min-height: 55px; width: 100%; border-top: 1px solid #222836; }
     #kdj-chart { flex: 1 1 0; min-height: 55px; width: 100%; border-top: 1px solid #222836; }
 
-    .idx-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+
+        .global-group { margin-bottom: 14px; }
+    .global-group-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: #ffffff;
+      padding-left: 8px;
+      border-left: 3px solid #3b82f6;
+      margin-bottom: 8px;
+    }
+    .idx-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
     .idx-card {
       background-color: #161b26;
       border: 1px solid #262d3d;
-      border-radius: 8px;
-      padding: 10px;
+      border-radius: 7px;
+      padding: 7px 4px;
       display: flex;
       flex-direction: column;
-      gap: 6px;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 3px;
+      min-width: 0;
+      cursor: pointer;
     }
-    .idx-card.up-card { border-left: 3px solid #ef5350; }
-    .idx-card.down-card { border-left: 3px solid #26a69a; }
-    .idx-card.flat-card { border-left: 3px solid #4b5563; }
-    .idx-name { font-size: 12px; color: #9ca3af; }
-    .idx-row { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; }
-    .idx-price { font-size: 15px; font-weight: 700; color: #ffffff; }
-    .idx-chg { font-size: 12px; font-weight: 600; padding: 2px 6px; border-radius: 4px; }
-    .idx-chg.up { color: #ef5350; background: rgba(239, 83, 80, 0.14); }
-    .idx-chg.down { color: #26a69a; background: rgba(38, 166, 154, 0.14); }
+    .idx-card.highlight-card {
+      background-color: rgba(245, 158, 11, 0.14);
+      border-color: #f59e0b;
+    }
+    .idx-name {
+      font-size: 11px;
+      color: #cbd5e1;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      width: 100%;
+    }
+    .idx-card.highlight-card .idx-name { color: #fbbf24; font-weight: 700; }
+    .idx-price { font-size: 12.5px; font-weight: 800; color: #ffffff; line-height: 1.2; }
+    .idx-chg { font-size: 11px; font-weight: 700; padding: 1px 5px; border-radius: 4px; line-height: 1.2; }
+    .idx-chg.up { color: #ef5350; background: rgba(239, 83, 80, 0.15); }
+    .idx-chg.down { color: #26a69a; background: rgba(38, 166, 154, 0.15); }
     .idx-chg.flat { color: #9ca3af; background: rgba(156, 163, 175, 0.12); }
+    .idx-top-stock {
+      font-size: 9.5px;
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      width: 100%;
+    }
+    .idx-top-stock.up { color: #f87171; }
+    .idx-top-stock.down { color: #34d399; }
+    .idx-top-stock.flat { color: #8a8f99; }
 
     .dark-card {
       background-color: #161b26;
@@ -400,6 +443,7 @@
 </head>
 
 
+
   <body>
   <div class="app-container">
     <div id="page-global" class="tab-page">
@@ -409,7 +453,7 @@
         </div>
         <span class="page-sub" id="idxUpdateTime">更新于 --</span>
       </div>
-      <div class="idx-grid" id="idxGrid"></div>
+      <div id="idxGrid"></div>
     </div>
 
     <div id="page-chart" class="tab-page active">
@@ -545,7 +589,8 @@
     </div>
   </div>
 
-    <script src="app.js"></script>
+
+      <script src="app.js"></script>
   <script>
     function switchAppTab(tabKey) {
       document.querySelectorAll('.tab-page').forEach(p => p.classList.remove('active'));
