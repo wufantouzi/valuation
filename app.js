@@ -2,7 +2,10 @@ const API_BASE = "https://fcapp.run";
 const DEFAULT_QUICK_LIST = ["600600", "000063", "300308", "688981", "CSCO", "AAPL", "00700", "7203"];
 const MAX_WATCH = 20;
 const SESSION_KEY = "vango-session";
-const MA_PERIODS =;
+
+
+const MA_PERIODS = new Array(5, 10, 30);  // 均线赋值
+
 
 let chart, volumeChart, kdjChart;
 let candleSeries, maSeries = {};
