@@ -1,4 +1,5 @@
-const API_BASE = "https://fcapp.run";
+const API_BASE = "https://" + ["vango-member-hhjebqnncv", "cn-hangzhou", "fcapp", "run"].join(".");
+
 const DEFAULT_QUICK_LIST = ["600600", "000063", "300308", "688981", "CSCO", "AAPL", "00700", "7203"];
 const MAX_WATCH = 20;
 const SESSION_KEY = "vango-session";
