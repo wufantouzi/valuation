@@ -580,6 +580,8 @@
     </div>
   </div>
 
+
+    <!-- --扫码开通弹窗 ---->
   <div id="payModal">
     <div class="modal-card">
       <span class="close-btn" onclick="closePayModal()">&times;</span>
@@ -595,6 +597,29 @@
   </div>
 
 
+  <!-- 板块成分股详情弹窗（复刻小程序 sector-detail） -->
+  <div id="sectorModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.8);z-index:998;justify-content:center;align-items:center;padding:14px;">
+    <div class="modal-card" style="max-width:440px;max-height:82vh;display:flex;flex-direction:column;padding:16px 14px;text-align:left;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;border-bottom:1px solid #262d3d;padding-bottom:8px;">
+        <span id="sectorModalTitle" style="font-size:16px;font-weight:800;color:#fbbf24;">板块详情</span>
+        <span onclick="closeSectorModal()" style="font-size:24px;color:#8a8f99;cursor:pointer;line-height:1;">&times;</span>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 74px 74px;font-size:11px;color:#8a8f99;padding:4px 8px;border-bottom:1px solid #1e2433;">
+        <span>名称 / 代码</span>
+        <span style="text-align:right;">现价</span>
+        <span style="text-align:right;">涨跌幅</span>
+      </div>
+      <div id="sectorModalList" style="flex:1;overflow-y:auto;margin-top:4px;"></div>
+    </div>
+  </div>
+
+
+
+
+
+
+
+    
       <script src="app.js"></script>
   <script>
     function switchAppTab(tabKey) {
