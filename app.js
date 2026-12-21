@@ -558,36 +558,45 @@ async function loadIndices(force = false) {
   if (grid && !grid.innerHTML.trim()) renderIndexCards({});
   if (!force && Date.now() - lastIndicesLoadTime < 60000) return;
   lastIndicesLoadTime = Date.now();
-  
+
   const allTxCodes = new Set();
   GLOBAL_GROUPS.forEach(g => g.list.forEach(i => { if (i.tx) allTxCodes.add(i.tx); }));
   Object.values(CN_BASKETS).flat().forEach(c => allTxCodes.add("s_" + c));
 
-  const allYahooSyms = new Set();
-  GLOBAL_GROUPS.forEach(g => g.list.forEach(i => { if (i.yahoo) allYahooSyms.add(i.yahoo); }));
-  Object.values(GLOBAL_BASKETS).flat().forEach(s => allYahooSyms.add(s));
-
-  const yahooQuoteMap = {};
-  const yahooList = [...allYahooSyms];
-  const yahooTask = (async () => {
-    for (let i = 0; i < yahooList.length; i += 8) {
-      const batch = yahooList.slice(i, i + 8);
-      await Promise.all(batch.map(async sym => {
-        const res = await fetchUSIndex(sym);
-        if (res) yahooQuoteMap[sym] = res;
-      }));
-    }
-  })();
-
-  const [btc, txMap] = await Promise.all([fetchBTC(), fetchTencentBatch([...allTxCodes]), yahooTask]);
   const result = {};
-  if (btc) result.BTC = btc;
+  const yahooQuoteMap = {};
 
+  const flushRender = () => {
+    GLOBAL_GROUPS.forEach(g => g.list.forEach(item => {
+      if (item.yahoo && yahooQuoteMap[item.yahoo]) result[item.key] = yahooQuoteMap[item.yahoo];
+    }));
+    const allGlobalBaskets = { ...GLOBAL_BASKETS, EU_AVG7: ["^FTSE","^GDAXI","^FCHI","FTSEMIB.MI","^IBEX","^AEX","^SSMI"] };
+    for (const [secKey, syms] of Object.entries(allGlobalBaskets)) {
+      let sum = 0, cnt = 0, best = null;
+      syms.forEach(s => {
+        const q = yahooQuoteMap[s];
+        if (q && !isNaN(q.chg)) {
+          sum += q.chg; cnt++;
+          if (!best || q.chg > best.chg) best = { name: YAHOO_NAME_MAP[s] || s, chg: q.chg };
+        }
+      });
+      if (cnt > 0) {
+        result[secKey] = {
+          chg: sum / cnt,
+          topStock: best ? `${best.name} ${best.chg > 0 ? "+" : ""}${best.chg.toFixed(2)}%` : "",
+          topColor: best ? (best.chg > 0 ? "up" : best.chg < 0 ? "down" : "flat") : "flat"
+        };
+      }
+    }
+    renderIndexCards(result);
+  };
+
+  // 1. 先拉取国内 A股指数 + A股12大核心产业 + BTC，0.3秒立刻上屏
+  const [btc, txMap] = await Promise.all([fetchBTC(), fetchTencentBatch([...allTxCodes])]);
+  if (btc) result.BTC = btc;
   GLOBAL_GROUPS.forEach(g => g.list.forEach(item => {
     if (item.tx && txMap[item.tx]) result[item.key] = txMap[item.tx];
-    if (item.yahoo && yahooQuoteMap[item.yahoo]) result[item.key] = yahooQuoteMap[item.yahoo];
   }));
-
   for (const [secKey, codes] of Object.entries(CN_BASKETS)) {
     let sum = 0, cnt = 0, best = null;
     codes.forEach(c => {
@@ -605,29 +614,23 @@ async function loadIndices(force = false) {
       };
     }
   }
-
-  const allGlobalBaskets = { ...GLOBAL_BASKETS, EU_AVG7: ["^FTSE","^GDAXI","^FCHI","FTSEMIB.MI","^IBEX","^AEX","^SSMI"] };
-  for (const [secKey, syms] of Object.entries(allGlobalBaskets)) {
-    let sum = 0, cnt = 0, best = null;
-    syms.forEach(s => {
-      const q = yahooQuoteMap[s];
-      if (q && !isNaN(q.chg)) {
-        sum += q.chg; cnt++;
-        if (!best || q.chg > best.chg) best = { name: YAHOO_NAME_MAP[s] || s, chg: q.chg };
-      }
-    });
-    if (cnt > 0) {
-      result[secKey] = {
-        chg: sum / cnt,
-        topStock: best ? `${best.name} ${best.chg > 0 ? "+" : ""}${best.chg.toFixed(2)}%` : "",
-        topColor: best ? (best.chg > 0 ? "up" : best.chg < 0 ? "down" : "flat") : "flat"
-      };
-    }
-  }
-
   renderIndexCards(result);
-}
 
+  // 2. 再分批拉取海外 Yahoo 标的，每批完成立刻刷新一次界面
+  const allYahooSyms = new Set();
+  GLOBAL_GROUPS.forEach(g => g.list.forEach(i => { if (i.yahoo) allYahooSyms.add(i.yahoo); }));
+  Object.values(GLOBAL_BASKETS).flat().forEach(s => allYahooSyms.add(s));
+  const yahooList = [...allYahooSyms];
+
+  for (let i = 0; i < yahooList.length; i += 10) {
+    const batch = yahooList.slice(i, i + 10);
+    await Promise.all(batch.map(async sym => {
+      const res = await fetchUSIndex(sym);
+      if (res) yahooQuoteMap[sym] = res;
+    }));
+    flushRender();
+  }
+}
 
 
 
