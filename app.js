@@ -285,10 +285,11 @@ const GLOBAL_GROUPS = [
       { name: "黄金", key: "GOLD", yahoo: "GC=F" },
       { name: "原油", key: "OIL", yahoo: "CL=F" },
       { name: "铜", key: "COPPER", yahoo: "HG=F", digits: 4 },
-      { name: "沪铝", key: "AL0", yahoo: "ALI=F", digits: 0 },
-      { name: "碳酸锂", key: "LC0", tx: "s_sz002460" },
-      { name: "工业硅", key: "SI0", tx: "s_sh603260" },
-      { name: "生猪", key: "LH0", tx: "s_sz002714" }
+      
+      { name: "沪铝", key: "AL0", sina: "nf_AL0", digits: 0 },
+      { name: "碳酸锂", key: "LC0", sina: "nf_LC0", digits: 0 },
+      { name: "工业硅", key: "SI0", sina: "nf_SI0", digits: 0 },
+      { name: "生猪", key: "LH0", sina: "nf_LH0", digits: 0 } 
     ]
   },
   {
@@ -461,6 +462,36 @@ async function fetchBTC() {
     return { price: parseFloat(data.lastPrice), chg: parseFloat(data.priceChangePercent) };
   } catch (e) { return null; }
 }
+
+
+async function fetchSinaFutures(codes) {
+  const map = {};
+  if (!codes.length) return map;
+  try {
+    const h = ["hq", "sinajs", "cn"].join(".");
+    const url = "https://" + h + "/list=" + codes.join(",");
+    const res = await fetchWithProxy(url);
+    const buf = await res.arrayBuffer();
+    const text = new TextDecoder("gbk").decode(buf);
+    text.split(";").forEach(line => {
+      const m = line.match(/hq_str_(\w+)="([^"]+)"/);
+      if (!m) return;
+      const p = m[2].split(",");
+      // 新浪内盘期货格式：索引8为最新价，索引10为昨结算价
+      const price = parseFloat(p[8]);
+      const prev = parseFloat(p[10]) || parseFloat(p[5]) || price;
+      if (!isNaN(price) && price > 0) {
+        map[m[1]] = { price, chg: prev ? ((price - prev) / prev) * 100 : 0 };
+      }
+    });
+  } catch (e) {}
+  return map;
+}
+
+
+
+
+
 
 async function fetchUSIndex(symbol) {
   try {
@@ -682,14 +713,23 @@ async function loadIndices(force = false) {
   };
 
   // 1. 先拉取国内 A股指数 + A股12大核心产业 + BTC，0.3秒立刻上屏
-  const [btc, txMap] = await Promise.all([fetchBTC(), fetchTencentBatch([...allTxCodes])]);
+    const [btc, txMap, futMap] = await Promise.all([
+    fetchBTC(),
+    fetchTencentBatch([...allTxCodes]),
+    fetchSinaFutures(["nf_AL0", "nf_LC0", "nf_SI0", "nf_LH0"])
+  ]);
 
   window._latestTxMap = txMap;
-  
+
   if (btc) result.BTC = btc;
   GLOBAL_GROUPS.forEach(g => g.list.forEach(item => {
     if (item.tx && txMap[item.tx]) result[item.key] = txMap[item.tx];
+    if (item.sina && futMap[item.sina]) result[item.key] = futMap[item.sina];
   }));
+
+
+
+  
   for (const [secKey, codes] of Object.entries(CN_BASKETS)) {
     let sum = 0, cnt = 0, best = null;
     codes.forEach(c => {
