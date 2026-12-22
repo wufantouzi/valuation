@@ -529,13 +529,23 @@
       <div id="val-result"></div>
       <div id="val-paywall"></div>
 
-      <div class="dark-card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
-        <div id="val-account" style="font-size:12px;color:#cbd5e1;line-height:1.5;">未登录</div>
+
+
+           <div class="dark-card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+        <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">
+          <div id="val-account" style="font-size:12px;color:#cbd5e1;line-height:1.5;">未登录</div>
+          <span class="status-pill action-login" id="valLoginBtn" onclick="showLogin()">登录</span>
+        </div>
         <div style="display:flex;gap:8px;flex-shrink:0;">
           <button type="button" class="btn-dark" id="btnLogoutVal" style="display:none;">退出</button>
           <button type="button" class="btn-gold" style="height:34px;padding:0 12px;" onclick="openPayModal()">开通会员</button>
         </div>
       </div>
+
+
+      
+
+      
 
       <div class="dark-card val-tip">
         <p><strong>【估价】简介</strong></p>
@@ -707,11 +717,13 @@
       });
     };
 
+
     const _origRenderValAccount = window.renderValAccount;
     window.renderValAccount = function() {
       if (typeof _origRenderValAccount === 'function') _origRenderValAccount();
       const stateEl = document.getElementById('heroLoginState');
       const loginBtn = document.getElementById('heroLoginBtn');
+      const valLoginBtn = document.getElementById('valLoginBtn');
       const logoutBtn = document.getElementById('btnLogout');
       const vipPill = document.getElementById('heroVipPill');
 
@@ -721,6 +733,7 @@
           stateEl.classList.add('logged');
         }
         if (loginBtn) loginBtn.style.display = 'none';
+        if (valLoginBtn) valLoginBtn.style.display = 'none';
         if (logoutBtn) logoutBtn.style.display = 'inline-block';
         const lvl = (valUser && valUser.level && valUser.level !== 'none') ? valUser.level.toUpperCase() : '未开通';
         if (vipPill) vipPill.textContent = '会员:' + lvl;
@@ -730,10 +743,16 @@
           stateEl.classList.remove('logged');
         }
         if (loginBtn) loginBtn.style.display = 'inline-block';
+        if (valLoginBtn) valLoginBtn.style.display = 'inline-block';
         if (logoutBtn) logoutBtn.style.display = 'none';
         if (vipPill) vipPill.textContent = '会员:未开通';
       }
     };
+
+
+
+    
+    
 
     const statusObserver = new MutationObserver(() => {
       const st = document.getElementById('status');
