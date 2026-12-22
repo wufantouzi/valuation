@@ -1247,7 +1247,9 @@ async function doValLookup() {
     lines.push('<div style="text-align:center;padding:10px 0;">');
     lines.push('<div style="font-size:16px;font-weight:700;color:#fbbf24;margin-bottom:8px;">' + stockTitle + '（' + code + '）</div>');
     lines.push('<div style="font-size:13px;color:#ef4444;margin-bottom:12px;line-height:1.5;">完整估值数据仅限会员查看<br>请开通会员后继续查询</div>');
-    lines.push('<button type="button" class="btn-gold" style="width:100%;" onclick="openPayModal()">立即开通会员</button>');
+    
+    lines.push('<button type="button" class="btn-gold" style="width:62%;margin:0 auto;" onclick="openPayModal()">立即开通会员</button>');
+
     lines.push('<div style="font-size:12px;color:#8a8f99;margin-top:10px;">开通后不限次数查询 A股 + 美股估值</div>');
     lines.push('</div>');
     paywall.innerHTML = lines.join("");
