@@ -646,7 +646,7 @@ let lastIndicesLoadTime = 0;
 async function loadIndices(force = false) {
   const grid = document.getElementById("idxGrid");
   if (grid && !grid.innerHTML.trim()) renderIndexCards({});
-  if (!force && Date.now() - lastIndicesLoadTime < 60000) return;
+  if (!force && Date.now() - lastIndicesLoadTime <  120000) return;   // 把缓存冷却时间从 1 分钟延长到 2 分钟
   lastIndicesLoadTime = Date.now();
 
   const allTxCodes = new Set();
@@ -1305,6 +1305,9 @@ window.onload = () => {
 
   loadData(currentCode);
   refreshWatchMeta();
- 
+  
+  // loadIndices();
+  // setInterval(loadIndices, 30 * 1000)   <--- 就是这一行（30 * 1000 代表 30 秒）
+  
   loadStats();
 };
