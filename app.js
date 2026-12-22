@@ -286,10 +286,11 @@ const GLOBAL_GROUPS = [
       { name: "原油", key: "OIL", yahoo: "CL=F" },
       { name: "铜", key: "COPPER", yahoo: "HG=F", digits: 4 },
       
-      { name: "沪铝", key: "AL0", sina: "nf_AL0", digits: 0 },
-      { name: "碳酸锂", key: "LC0", sina: "nf_LC0", digits: 0 },
-      { name: "工业硅", key: "SI0", sina: "nf_SI0", digits: 0 },
-      { name: "生猪", key: "LH0", sina: "nf_LH0", digits: 0 } 
+     { name: "沪铝", key: "AL0", emFut: "113.alm", digits: 0 },
+      { name: "碳酸锂", key: "LC0", emFut: "225.lcm", digits: 0 },
+      { name: "工业硅", key: "SI0", emFut: "225.sim", digits: 0 },
+      { name: "生猪", key: "LH0", emFut: "114.lhm", digits: 0 }
+
     ]
   },
   {
@@ -464,30 +465,26 @@ async function fetchBTC() {
 }
 
 
-async function fetchSinaFutures(codes) {
+async function fetchEastmoneyFutures(secids) {
   const map = {};
-  if (!codes.length) return map;
+  if (!secids.length) return map;
   try {
-    const h = ["hq", "sinajs", "cn"].join(".");
-    const url = "https://" + h + "/list=" + codes.join(",");
-    const res = await fetchWithProxy(url);
-    const buf = await res.arrayBuffer();
-    const text = new TextDecoder("gbk").decode(buf);
-    text.split(";").forEach(line => {
-      const m = line.match(/hq_str_(\w+)="([^"]+)"/);
-      if (!m) return;
-      const p = m[2].split(",");
-      // 新浪内盘期货格式：索引8为最新价，索引10为昨结算价
-      const price = parseFloat(p[8]);
-      const prev = parseFloat(p[10]) || parseFloat(p[5]) || price;
+    const h = ["push2", "eastmoney", "com"].join(".");
+    const url = "https://" + h + "/api/qt/ulist.np/get?fltt=2&invt=2&fields=f12,f13,f14,f2,f3&secids=" + secids.join(",");
+    const res = await fetchWithTimeout(url, { mode: "cors", cache: "no-store" }, 3000);
+    const data = await res.json();
+    const list = (data && data.data && data.data.diff) || [];
+    list.forEach(item => {
+      const key = item.f13 + "." + item.f12;
+      const price = parseFloat(item.f2);
+      const chg = parseFloat(item.f3);
       if (!isNaN(price) && price > 0) {
-        map[m[1]] = { price, chg: prev ? ((price - prev) / prev) * 100 : 0 };
+        map[key] = { price, chg: isNaN(chg) ? 0 : chg };
       }
     });
   } catch (e) {}
   return map;
 }
-
 
 
 
@@ -713,10 +710,10 @@ async function loadIndices(force = false) {
   };
 
   // 1. 先拉取国内 A股指数 + A股12大核心产业 + BTC，0.3秒立刻上屏
-    const [btc, txMap, futMap] = await Promise.all([
+      const [btc, txMap, futMap] = await Promise.all([
     fetchBTC(),
     fetchTencentBatch([...allTxCodes]),
-    fetchSinaFutures(["nf_AL0", "nf_LC0", "nf_SI0", "nf_LH0"])
+    fetchEastmoneyFutures(["113.alm", "225.lcm", "225.sim", "114.lhm"])
   ]);
 
   window._latestTxMap = txMap;
@@ -724,7 +721,7 @@ async function loadIndices(force = false) {
   if (btc) result.BTC = btc;
   GLOBAL_GROUPS.forEach(g => g.list.forEach(item => {
     if (item.tx && txMap[item.tx]) result[item.key] = txMap[item.tx];
-    if (item.sina && futMap[item.sina]) result[item.key] = futMap[item.sina];
+    if (item.emFut && futMap[item.emFut]) result[item.key] = futMap[item.emFut];
   }));
 
 
