@@ -456,16 +456,24 @@
 
   <body>
   <div class="app-container">
+
     <div id="page-global" class="tab-page">
       <div class="page-header">
         <div class="page-header-left">
           <span class="page-title">实时行情看板</span>
         </div>
-        <span class="page-sub" id="idxUpdateTime">更新于 --</span>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span class="page-sub" id="idxUpdateTime">更新于 --</span>
+          <span onclick="loadIndices(true)" style="font-size:11px;padding:2px 8px;border-radius:5px;background:#1e2536;border:1px solid #2d374d;color:#60a5fa;cursor:pointer;">刷新</span>
+        </div>
       </div>
       <div id="idxGrid"></div>
     </div>
 
+
+
+
+   
     <div id="page-chart" class="tab-page active">
       <div class="page-header">
         <div class="page-header-left">
