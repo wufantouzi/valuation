@@ -1464,9 +1464,12 @@ const NewsModule = {
     return /基金|etf|lof|货币基金|债券基金|指数基金|公募|私募基金|etf基金/.test(t) && !/股票|a股|上市公司|板块/.test(t);
   },
 
-  matchCnStock(text) {
+  
+ 
+
+    matchCnStock(text) {
     if (this.isFundOrEtf(text)) return false;
-    return /(\(\d{6}(\.[A-Z]{2})?\)|（\d{6}(\.[A-Z]{2})?）|公告称|A股|沪指|深成指|创业板|科创板|北交所|上交所|深交所|中证|上市公司|业绩预增|业绩预告|业绩快报|营收同比|净利润同比|股份回购|增持|减持|立案调查|警示函|监管函|问询函|停牌|复牌|并购重组|定增|分红派息)/.test(text);
+    return /(\(\d{6}(\.[A-Z]{2})?\)|（\d{6}(\.[A-Z]{2})?）|公告称|A股|沪指|深成指|创业板|科创板|北交所|上交所|深交所|中证|上市公司|业绩预增|业绩预告|业绩快报|营收同比|净利润同比|股份回购|增持|减持|立案调查|警示函|监管函|问询函|停牌|复牌|并购重组|定增|分红派息|板块|涨停|跌停|跳水|拉升|领涨|跟跌)/.test(text);
   },
 
   matchMacro(text) {
@@ -1673,9 +1676,13 @@ const NewsModule = {
     const kw = String(this.keyword || '').trim().toLowerCase();
     let list = this.newsList || [];
 
+ 
+        // 严格精选：只保留命中六大核心分类的快讯，剔除“其他”杂项
+    list = list.filter(item => item.catId && item.catId !== 'other');
+
     if (this.activeTag !== 'all') {
       list = list.filter(item => item.catId === this.activeTag);
-    }
+    } 
     if (kw) {
       list = list.filter(item => (item.content || '').toLowerCase().includes(kw));
     }
