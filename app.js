@@ -1382,3 +1382,294 @@ window.onload = () => {
   
   loadStats();
 };
+
+
+
+// ==========================================
+// 7x24 四源财经快讯模块（网页版适配）
+// ==========================================
+const NewsModule = {
+  inited: false,
+  loading: false,
+  keyword: '',
+  activeTag: 'all',
+  tabs: [
+    { id: 'all', name: '全部' },
+    { id: 'macro', name: '宏观' },
+    { id: 'industry', name: '行业' },
+    { id: 'cn', name: 'A股' },
+    { id: 'us', name: '美股' },
+    { id: 'futures', name: '期货' },
+    { id: 'intl', name: '国际' }
+  ],
+  newsList: [],
+
+  init() {
+    this.renderTabs();
+    if (!this.inited) {
+      this.inited = true;
+      this.fetchNews(true);
+    }
+  },
+
+  renderTabs() {
+    const el = document.getElementById('newsTabs');
+    if (!el) return;
+    el.innerHTML = this.tabs.map(t =>
+      `<div class="news-tab ${this.activeTag === t.id ? 'active' : ''}" onclick="NewsModule.selectTab('${t.id}')">${t.name}</div>`
+    ).join('');
+  },
+
+  selectTab(id) {
+    this.activeTag = id;
+    this.renderTabs();
+    this.applyFilter();
+  },
+
+  onKeywordInput(val) {
+    this.keyword = val || '';
+    this.applyFilter();
+  },
+
+  clearKeyword() {
+    this.keyword = '';
+    const inp = document.getElementById('newsKeyword');
+    if (inp) inp.value = '';
+    this.applyFilter();
+  },
+
+  cleanHtml(str = '') {
+    return String(str)
+      .replace(/<[^>]+>/g, '')
+      .replace(/&nbsp;/g, ' ')
+      .replace(/&amp;/g, '&')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'")
+      .trim();
+  },
+
+  formatTitleAndBody(title, body) {
+    title = this.cleanHtml(title || '');
+    body = this.cleanHtml(body || '');
+    if (!title && !body) return '';
+    if (!title) return body;
+    if (!body || body === title) return title;
+    return title + ' ' + body;
+  },
+
+  isFundOrEtf(text) {
+    const t = (text || '').toLowerCase();
+    return /基金|etf|lof|货币基金|债券基金|指数基金|公募|私募基金|etf基金/.test(t) && !/股票|a股|上市公司|板块/.test(t);
+  },
+
+  matchCnStock(text) {
+    if (this.isFundOrEtf(text)) return false;
+    return /(\(\d{6}(\.[A-Z]{2})?\)|（\d{6}(\.[A-Z]{2})?）|公告称|A股|沪指|深成指|创业板|科创板|北交所|上交所|深交所|中证|上市公司|业绩预增|业绩预告|业绩快报|营收同比|净利润同比|股份回购|增持|减持|立案调查|警示函|监管函|问询函|停牌|复牌|并购重组|定增|分红派息)/.test(text);
+  },
+
+  matchMacro(text) {
+    if (this.matchCnStock(text)) return false;
+    return /(GDP|CPI|PPI|PMI|社融|M2|统计局|央行|人民银行|工信部|商务部|财政部|证监会|海关总署|海关|发改委|国务院|国资委|金融监管总局|国防部|自然资源部|国土资源|外汇局|国家外汇管理局|货币政策|LPR|降准|逆回购|财政赤字|专项债)/.test(text);
+  },
+
+  matchIndustry(text) {
+    if (this.matchCnStock(text)) return false;
+    if (/(公告|公司|股份|控股子公司|净利润|归母|董事会|股东)/.test(text)) return false;
+    return /(同比增长|环比增长|同比下降|环比下降|装机量|出货量|产销量|产量|销量|产能|进出口额|顺差|逆差|库存|渗透率|市占率|景气度|零售额|发电量|用电量|吞吐量|客运量|货运量|价格指数|行业数据|产能利用率)/.test(text);
+  },
+
+  matchUsAndGlobalCorp(text) {
+    if (this.isFundOrEtf(text)) return false;
+    return /(\([A-Z]{2,5}\)|（[A-Z]{2,5}）|美股|纳斯达克|标普500|道琼斯|纽交所|SEC|美国证监会|英伟达|NVIDIA|苹果|Apple|微软|Microsoft|谷歌|Google|Alphabet|特斯拉|Tesla|亚马逊|Amazon|Meta|博通|Broadcom|AMD|英特尔|Intel|高通|Qualcomm|美光|Micron|甲骨文|Oracle|奈飞|Netflix|NFLX|礼来|伯克希尔|摩根大通|高盛|摩根士丹利|诺和诺德|阿斯麦|ASML|LVMH|雀巢|西门子|SAP|空客|大众汽车|宝马|奔驰|壳牌|BP|丰田|Toyota|本田|日产|索尼|Sony|任天堂|软银|SoftBank|东京电子|信越化学|三星|Samsung|SK海力士|现代汽车|LG新能源|台积电|宝洁|Procter|PG|可口可乐|Coca-Cola|KO|百事|Pepsi|PEP|麦当劳|McDonald|MCD|星巴克|Starbucks|SBUX|联合健康|UnitedHealth|UNH|强生|Johnson|JNJ|辉瑞|Pfizer|PFE|卡特彼勒|Caterpillar|CAT|波音|Boeing|BA|洛克希德|Lockheed|LMT|迪士尼|Disney|DIS|动视暴雪|Activision|ATVI|联邦快递|FedEx|FDX|联合包裹|UPS)/.test(text);
+  },
+
+  matchFutures(text) {
+    return /(BTC|比特币|原油|WTI|布伦特|SC原油|黄金|沪金|COMEX黄金|伦敦金|沪铝|伦铝|电解铝|铜|沪铜|伦铜|LME铜|棉花|郑棉|生猪|碳酸锂|锡|沪锡|伦锡|PTA|天然气|铁矿|铁矿石|工业硅|橡胶|天然橡胶)/.test(text);
+  },
+
+  matchIntlGov(text) {
+    return /(美联储|FOMC|鲍威尔|美国政府|白宫|美国总统|特朗普|拜登|美国国会|美商务部|美国商务部|美财政部|美国财政部|美国劳工部|美国劳工统计局|美国贸易代表|欧盟委员会|欧洲央行|欧央行|拉加德|德国政府|德国央行|法国政府|法国总统|法国央行|英国政府|英国首相|英国央行|日本政府|日本首相|日本央行|植田和男|日本财务省|日本经产省|日本总务省|日本统计局|韩国政府|韩国总统|韩国央行|韩国企划财政部|韩国产业通商资源部|韩国统计厅|韩国关税厅|G7|IMF|世界银行)/.test(text);
+  },
+
+  classifyItem(content) {
+    const t = content || '';
+    if (this.matchCnStock(t)) return { catId: 'cn', catName: 'A股' };
+    if (this.matchMacro(t)) return { catId: 'macro', catName: '宏观' };
+    if (this.matchIndustry(t)) return { catId: 'industry', catName: '行业' };
+    if (this.matchUsAndGlobalCorp(t)) return { catId: 'us', catName: '美股' };
+    if (this.matchFutures(t)) return { catId: 'futures', catName: '期货' };
+    if (this.matchIntlGov(t)) return { catId: 'intl', catName: '国际' };
+    return { catId: 'other', catName: '其他' };
+  },
+
+
+    async fetchSina(pageSize = 40) {
+    try {
+      const host = ["zhibo", "sina", "com", "cn"].join(".");
+      const url = "https://" + host + "/api/zhibo/feed?page=1&page_size=" + pageSize + "&zhibo_id=152&tag_id=0&dire=f&dpc=1";
+      const res = await fetchWithProxy(url);
+      const data = await res.json();
+      const list = (data && data.result && data.result.data && data.result.data.feed && data.result.data.feed.list) || [];
+      return list.map(item => {
+        const content = this.formatTitleAndBody(item.rich_text || item.title, item.rich_text);
+        if (!content || this.isFundOrEtf(content)) return null;
+        const cls = this.classifyItem(content);
+        const ts = item.create_time ? item.create_time * 1000 : Date.now();
+        const d = new Date(ts);
+        const timeStr = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        return { ts, timeStr, content, isImportant: !!item.is_important, sourceName: '新浪财经', catId: cls.catId, catName: cls.catName };
+      }).filter(Boolean);
+    } catch (e) { return []; }
+  },
+
+  async fetchEastmoney(pageSize = 40) {
+    const columns =;
+    const results = [];
+    const host = ["np-listapi", "eastmoney", "com"].join(".");
+    await Promise.all(columns.map(async (col) => {
+      try {
+        const url = "https://" + host + "/comm/web/getFastNewsList?client=web&biz=web_724&fastColumn=" + col + "&sortEnd=&pageSize=" + pageSize + "&req_trace=" + Date.now();
+        const res = await fetchWithProxy(url);
+        const data = await res.json();
+        const list = (data && data.data && data.data.fastNewsList) || [];
+        list.forEach(item => {
+          const content = this.formatTitleAndBody(item.title, item.summary);
+          if (!content || this.isFundOrEtf(content)) return;
+          const isMarkedImportant = Number(item.titleColor) > 0 || Number(item.isImportant) === 1 || col === 101;
+          const cls = this.classifyItem(content);
+          if (isMarkedImportant || cls.catId !== 'other') {
+            const fullTime = String(item.showTime || item.realTime || '');
+            const ts = fullTime ? new Date(fullTime.replace(/-/g, '/')).getTime() : Date.now();
+            const timeStr = fullTime.length >= 16 ? fullTime.slice(11, 16) : fullTime;
+            results.push({ ts: isNaN(ts) ? Date.now() : ts, timeStr, content, isImportant: isMarkedImportant, sourceName: '东方财富', catId: cls.catId, catName: cls.catName });
+          }
+        });
+      } catch (e) {}
+    }));
+    return results;
+  },
+
+  async fetchJin10() {
+    try {
+      const host = ["flash-api", "jin10", "com"].join(".");
+      const url = "https://" + host + "/get_flash_list?channel=-8200&vip=1&max_id=&t=" + Date.now();
+      const res = await fetchWithProxy(url);
+      const data = await res.json();
+      const list = (data && data.data) || [];
+      return list.map(item => {
+        const dTitle = (item.data && item.data.title) || item.title;
+        const dContent = (item.data && item.data.content) || item.content;
+        const content = this.formatTitleAndBody(dTitle, dContent);
+        if (!content || this.isFundOrEtf(content)) return null;
+        const cls = this.classifyItem(content);
+        const ts = item.time ? new Date(item.time.replace(/-/g, '/')).getTime() : Date.now();
+        const d = new Date(ts);
+        const timeStr = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        return { ts, timeStr, content, isImportant: item.important === 1, sourceName: '金十数据', catId: cls.catId, catName: cls.catName };
+      }).filter(Boolean);
+    } catch (e) { return []; }
+  },
+
+  async fetchWallstreetcn(pageSize = 40) {
+    try {
+      const host = ["api-one-wscn", "awtmt", "com"].join(".");
+      const url = "https://" + host + "/apiv1/content/lives?channel=global-channel&limit=" + pageSize;
+      const res = await fetchWithProxy(url);
+      const data = await res.json();
+      const list = (data && data.data && data.data.items) || [];
+      return list.map(item => {
+        const content = this.formatTitleAndBody(item.title, item.content_text || item.content);
+        if (!content || this.isFundOrEtf(content)) return null;
+        const cls = this.classifyItem(content);
+        const ts = (item.display_time || Date.now() / 1000) * 1000;
+        const d = new Date(ts);
+        const timeStr = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        return { ts, timeStr, content, isImportant: item.score >= 2 || item.is_important, sourceName: '华尔街见闻', catId: cls.catId, catName: cls.catName };
+      }).filter(Boolean);
+    } catch (e) { return []; }
+  },
+
+  async fetchNews(force = false) {
+    if (this.loading) return;
+    this.loading = true;
+    const container = document.getElementById('newsListContainer');
+    if (container && !this.newsList.length) {
+      container.innerHTML = '<div style="text-align:center;color:#8a8f99;padding:30px 0;font-size:13px;">正在同步全网财经快讯...</div>';
+    }
+
+    try {
+      const [sina, em, jin10, wscn] = await Promise.all([
+        this.fetchSina(40),
+        this.fetchEastmoney(40),
+        this.fetchJin10(),
+        this.fetchWallstreetcn(40)
+      ]);
+
+      this.newsList = [...sina, ...em, ...jin10, ...wscn];
+      const now = new Date();
+      const pad2 = n => String(n).padStart(2, '0');
+      const timeEl = document.getElementById('newsUpdateTime');
+      if (timeEl) timeEl.textContent = `更新于 ${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
+
+      this.applyFilter();
+    } catch (e) {
+      if (container) container.innerHTML = '<div style="text-align:center;color:#ef5350;padding:30px 0;font-size:13px;">加载失败，请点击右上角刷新重试</div>';
+    } finally {
+      this.loading = false;
+    }
+  },
+
+  applyFilter() {
+    const container = document.getElementById('newsListContainer');
+    if (!container) return;
+
+    const kw = String(this.keyword || '').trim().toLowerCase();
+    let list = this.newsList || [];
+
+    if (this.activeTag !== 'all') {
+      list = list.filter(item => item.catId === this.activeTag);
+    }
+    if (kw) {
+      list = list.filter(item => (item.content || '').toLowerCase().includes(kw));
+    }
+
+    const seen = new Set();
+    const unique = [];
+    for (const item of list) {
+      const clean = (item.content || '')
+        .replace(/\s+/g, '')
+        .replace(/[，。！？；：、“”‘’（）()【】《》<>·~～\-—_]/g, '')
+        .toLowerCase();
+      const fp = clean.slice(0, 120);
+      const finalFp = fp.length < 30 ? clean : fp;
+      if (seen.has(finalFp)) continue;
+      seen.add(finalFp);
+      unique.push(item);
+    }
+
+    unique.sort((a, b) => (b.ts || 0) - (a.ts || 0));
+    const display = unique.slice(0, 150);
+
+    if (!display.length) {
+      container.innerHTML = '<div style="text-align:center;color:#8a8f99;padding:30px 0;font-size:13px;">暂无匹配的快讯内容</div>';
+      return;
+    }
+
+    container.innerHTML = display.map(item =>
+      `<div class="news-item">
+        <div class="news-meta">
+          <span>${item.timeStr}</span>
+          <span class="news-tag">${item.catName}</span>
+          <span>${item.sourceName}</span>
+        </div>
+        <div class="news-content ${item.isImportant ? 'important' : ''}">${item.content}</div>
+      </div>`
+    ).join('');
+  }
+};
+
+
+
+
