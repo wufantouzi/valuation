@@ -452,10 +452,12 @@
 
 
 
+   
+
         /* 7x24快讯样式 */
-    .news-tabs { display: flex; gap: 6px; overflow-x: auto; padding: 8px 0; margin-bottom: 6px; border-bottom: 1px solid #1e2433; scrollbar-width: none; }
+    .news-tabs { display: flex; align-items: center; gap: 6px; overflow-x: auto; padding: 6px 0 10px; margin-bottom: 6px; border-bottom: 1px solid #1e2433; flex-shrink: 0; min-height: 42px; scrollbar-width: none; }
     .news-tabs::-webkit-scrollbar { display: none; }
-    .news-tab { padding: 4px 10px; font-size: 12px; border-radius: 6px; background: #161b26; border: 1px solid #262d3d; color: #9ca3af; cursor: pointer; white-space: nowrap; }
+    .news-tab { padding: 5px 11px; font-size: 12px; line-height: 1.2; border-radius: 6px; background: #161b26; border: 1px solid #262d3d; color: #9ca3af; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
     .news-tab.active { background: #2563eb; border-color: #3b82f6; color: #fff; font-weight: 700; }
     .news-item { padding: 12px 4px; border-bottom: 1px solid #1e2433; line-height: 1.55; }
     .news-meta { display: flex; align-items: center; gap: 8px; font-size: 11px; color: #8a8f99; margin-bottom: 4px; }
