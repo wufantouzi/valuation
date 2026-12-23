@@ -1386,7 +1386,7 @@ window.onload = () => {
 
 
 // ==========================================
-// 7x24 四源财经快讯模块（网页版适配）
+// 7x24 六源财经快讯模块（含欧美及全球2000强企业）
 // ==========================================
 const NewsModule = {
   inited: false,
@@ -1398,7 +1398,7 @@ const NewsModule = {
     { id: 'macro', name: '宏观' },
     { id: 'industry', name: '行业' },
     { id: 'cn', name: 'A股' },
-    { id: 'us', name: '美股' },
+    { id: 'us', name: '欧美' },
     { id: 'futures', name: '期货' },
     { id: 'intl', name: '国际' }
   ],
@@ -1482,7 +1482,7 @@ const NewsModule = {
 
   matchUsAndGlobalCorp(text) {
     if (this.isFundOrEtf(text)) return false;
-    return /(\([A-Z]{2,5}\)|（[A-Z]{2,5}）|美股|纳斯达克|标普500|道琼斯|纽交所|SEC|美国证监会|英伟达|NVIDIA|苹果|Apple|微软|Microsoft|谷歌|Google|Alphabet|特斯拉|Tesla|亚马逊|Amazon|Meta|博通|Broadcom|AMD|英特尔|Intel|高通|Qualcomm|美光|Micron|甲骨文|Oracle|奈飞|Netflix|NFLX|礼来|伯克希尔|摩根大通|高盛|摩根士丹利|诺和诺德|阿斯麦|ASML|LVMH|雀巢|西门子|SAP|空客|大众汽车|宝马|奔驰|壳牌|BP|丰田|Toyota|本田|日产|索尼|Sony|任天堂|软银|SoftBank|东京电子|信越化学|三星|Samsung|SK海力士|现代汽车|LG新能源|台积电|宝洁|Procter|PG|可口可乐|Coca-Cola|KO|百事|Pepsi|PEP|麦当劳|McDonald|MCD|星巴克|Starbucks|SBUX|联合健康|UnitedHealth|UNH|强生|Johnson|JNJ|辉瑞|Pfizer|PFE|卡特彼勒|Caterpillar|CAT|波音|Boeing|BA|洛克希德|Lockheed|LMT|迪士尼|Disney|DIS|动视暴雪|Activision|ATVI|联邦快递|FedEx|FDX|联合包裹|UPS)/.test(text);
+    return /(\([A-Z]{2,5}\)|（[A-Z]{2,5}）|美股|欧股|纳斯达克|标普500|道琼斯|纽交所|欧交所|伦敦证交所|法兰克福|SEC|美国证监会|英伟达|NVIDIA|苹果|Apple|微软|Microsoft|谷歌|Google|Alphabet|特斯拉|Tesla|亚马逊|Amazon|Meta|博通|Broadcom|AMD|英特尔|Intel|高通|Qualcomm|美光|Micron|甲骨文|Oracle|奈飞|Netflix|NFLX|礼来|伯克希尔|摩根大通|高盛|摩根士丹利|花旗|美银|富国银行|贝莱德|黑石|Visa|万事达|Mastercard|PayPal|Salesforce|Adobe|思科|Cisco|IBM|埃森哲|Accenture|沃尔玛|Walmart|好市多|Costco|家得宝|耐克|Nike|宝洁|Procter|PG|可口可乐|Coca-Cola|KO|百事|Pepsi|PEP|麦当劳|McDonald|MCD|星巴克|Starbucks|SBUX|联合健康|UnitedHealth|UNH|强生|Johnson|JNJ|辉瑞|Pfizer|PFE|默沙东|Merck|艾伯维|AbbVie|安进|Amgen|吉利德|卡特彼勒|Caterpillar|CAT|波音|Boeing|BA|洛克希德|Lockheed|LMT|通用电气|GE|霍尼韦尔|Honeywell|3M|福特|Ford|通用汽车|GM|埃克森美孚|Exxon|雪佛龙|Chevron|诺和诺德|阿斯麦|ASML|LVMH|开云集团|Kering|爱马仕|Hermes|欧莱雅|L'Oreal|雀巢|Nestle|联合利华|Unilever|达能|Danone|喜力|Heineken|百威|AB InBev|西门子|Siemens|SAP|施耐德|Schneider|ABB|飞利浦|Philips|爱立信|Ericsson|诺基亚|Nokia|空客|Airbus|大众汽车|宝马|BMW|奔驰|Mercedes|法拉利|Ferrari|Stellantis|壳牌|Shell|BP|道达尔|TotalEnergies|赛诺菲|Sanofi|罗氏|Roche|诺华|Novartis|阿斯利康|AstraZeneca|葛兰素史克|GSK|安联|Allianz|瑞银|UBS|汇丰|HSBC|巴克莱|Barclays|力拓|Rio Tinto|必和必拓|BHP|嘉能可|Glencore|丰田|Toyota|本田|日产|索尼|Sony|任天堂|软银|SoftBank|东京电子|信越化学|基恩士|Keyence|发那科|Fanuc|村田制作所|TDK|大金工业|小松|日立|松下|佳能|富士胶片|武田制药|迅销|优衣库|三菱商事|三井物产|伊藤忠|三星|Samsung|SK海力士|现代汽车|起亚|LG新能源|台积电)/.test(text);
   },
 
   matchFutures(text) {
@@ -1498,7 +1498,7 @@ const NewsModule = {
     if (this.matchCnStock(t)) return { catId: 'cn', catName: 'A股' };
     if (this.matchMacro(t)) return { catId: 'macro', catName: '宏观' };
     if (this.matchIndustry(t)) return { catId: 'industry', catName: '行业' };
-    if (this.matchUsAndGlobalCorp(t)) return { catId: 'us', catName: '美股' };
+    if (this.matchUsAndGlobalCorp(t)) return { catId: 'us', catName: '欧美' };
     if (this.matchFutures(t)) return { catId: 'futures', catName: '期货' };
     if (this.matchIntlGov(t)) return { catId: 'intl', catName: '国际' };
     return { catId: 'other', catName: '其他' };
@@ -1591,6 +1591,47 @@ const NewsModule = {
     } catch (e) { return []; }
   },
 
+  async fetchGelonghui(pageSize = 30) {
+    try {
+      const host = ["www", "gelonghui", "com"].join(".");
+      const url = "https://" + host + "/api/live-channels/all/lives?limit=" + pageSize;
+      const res = await fetchWithProxy(url);
+      const data = await res.json();
+      const list = (data && data.result) || [];
+      return list.map(item => {
+        const content = this.formatTitleAndBody(item.title, item.content);
+        if (!content || this.isFundOrEtf(content)) return null;
+        const cls = this.classifyItem(content);
+        const ts = (item.createTimestamp || Date.now() / 1000) * 1000;
+        const d = new Date(ts);
+        const timeStr = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        return { ts, timeStr, content, isImportant: item.level === 1 || !!item.isTop, sourceName: '格隆汇', catId: cls.catId, catName: cls.catName };
+      }).filter(Boolean);
+    } catch (e) { return []; }
+  },
+
+  async fetchYahooGlobalCorps() {
+    try {
+      const symbols = "NVDA,AAPL,MSFT,GOOGL,AMZN,META,TSLA,ASML,NVO,MC.PA,SAP,7203.T,8035.T,6758.T,005930.KS,000660.KS";
+      const host = ["feeds", "finance", "yahoo", "com"].join(".");
+      const url = "https://" + host + "/rss/2.0/headline?s=" + symbols + "&region=US&lang=en-US";
+      const res = await fetchWithProxy(url);
+      const xmlText = await res.text();
+      const doc = new DOMParser().parseFromString(xmlText, "text/xml");
+      const items = Array.from(doc.querySelectorAll("item")).slice(0, 25);
+      return items.map(node => {
+        const title = (node.querySelector("title") && node.querySelector("title").textContent) || "";
+        const pubDate = (node.querySelector("pubDate") && node.querySelector("pubDate").textContent) || "";
+        const content = this.cleanHtml(title);
+        if (!content) return null;
+        const ts = pubDate ? new Date(pubDate).getTime() : Date.now();
+        const d = new Date(isNaN(ts) ? Date.now() : ts);
+        const timeStr = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+        return { ts: isNaN(ts) ? Date.now() : ts, timeStr, content, isImportant: false, sourceName: 'Yahoo全球', catId: 'us', catName: '欧美' };
+      }).filter(Boolean);
+    } catch (e) { return []; }
+  },
+
   async fetchNews(force = false) {
     if (this.loading) return;
     this.loading = true;
@@ -1600,14 +1641,16 @@ const NewsModule = {
     }
 
     try {
-      const [sina, em, jin10, wscn] = await Promise.all([
+      const [sina, em, jin10, wscn, glh, yahooCorps] = await Promise.all([
         this.fetchSina(40),
         this.fetchEastmoney(40),
         this.fetchJin10(),
-        this.fetchWallstreetcn(40)
+        this.fetchWallstreetcn(40),
+        this.fetchGelonghui(30),
+        this.fetchYahooGlobalCorps()
       ]);
 
-      this.newsList = [...sina, ...em, ...jin10, ...wscn];
+      this.newsList = [...sina, ...em, ...jin10, ...wscn, ...glh, ...yahooCorps];
       const now = new Date();
       const pad2 = n => String(n).padStart(2, '0');
       const timeEl = document.getElementById('newsUpdateTime');
@@ -1640,7 +1683,7 @@ const NewsModule = {
     for (const item of list) {
       const clean = (item.content || '')
         .replace(/\s+/g, '')
-        .replace(/[，。！？；：、“”‘’（）()【】《》<>·~～\-—_]/g, '')
+        .replace(/[，。！？；：、“”‘’（）()【】\[\]《》<>·~～\-—_]/g, '')
         .toLowerCase();
       const fp = clean.slice(0, 120);
       const finalFp = fp.length < 30 ? clean : fp;
@@ -1669,7 +1712,6 @@ const NewsModule = {
     ).join('');
   }
 };
-
 
 
 
