@@ -458,11 +458,18 @@ const YAHOO_NAME_MAP = {
 async function fetchBTC() {
   try {
     const h = ["data-api", "binance", "vision"].join(".");
-    const res = await fetch("https://" + h + "/api/v3/ticker/24hr?symbol=BTCUSDT", { cache: "no-store" });
+    // 拉取最近2根日K线（UTC 0点切日）
+    const res = await fetch("https://" + h + "/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=2", { cache: "no-store" });
     const data = await res.json();
-    return { price: parseFloat(data.lastPrice), chg: parseFloat(data.priceChangePercent) };
+    const prevClose = parseFloat(data[0][4]); // 昨日收盘价
+    const lastPrice = parseFloat(data[1][4]); // 今日最新价
+    return { price: lastPrice, chg: ((lastPrice - prevClose) / prevClose) * 100 };
   } catch (e) { return null; }
 }
+
+
+
+
 
 
 async function fetchEastmoneyFutures(secids) {
