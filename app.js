@@ -1593,24 +1593,8 @@ const NewsModule = {
     } catch (e) { return []; }
   },
 
-  async fetchGelonghui(pageSize = 30) {
-    try {
-      const host = ["www", "gelonghui", "com"].join(".");
-      const url = "https://" + host + "/api/live-channels/all/lives?limit=" + pageSize;
-      const res = await fetchWithProxy(url);
-      const data = await res.json();
-      const list = (data && data.result) || [];
-      return list.map(item => {
-        const content = this.formatTitleAndBody(item.title, item.content);
-        if (!content || this.isFundOrEtf(content)) return null;
-        const cls = this.classifyItem(content);
-        const ts = (item.createTimestamp || Date.now() / 1000) * 1000;
-        const d = new Date(ts);
-        const timeStr = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-        return { ts, timeStr, content, isImportant: item.level === 1 || !!item.isTop, sourceName: '格隆汇', catId: cls.catId, catName: cls.catName };
-      }).filter(Boolean);
-    } catch (e) { return []; }
-  },
+
+  
 
   async fetchYahooGlobalCorps() {
     try {
@@ -1650,10 +1634,11 @@ const NewsModule = {
       this.fetchEastmoney(35),
       this.fetchJin10(),
       this.fetchWallstreetcn(35),
-      this.fetchGelonghui(25),
+     
       this.fetchYahooGlobalCorps()
     ];
 
+     
     let finished = 0;
     tasks.forEach(p => {
       p.then(items => {
