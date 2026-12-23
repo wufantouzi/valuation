@@ -488,20 +488,35 @@ async function fetchEastmoneyFutures(secids) {
 
 
 
-
-
 async function fetchUSIndex(symbol) {
   try {
     const h = ["query1", "finance", "yahoo", "com"].join(".");
     const url = "https://" + h + "/v8/finance/chart/" + encodeURIComponent(symbol) + "?range=5d&interval=1d";
     const res = await fetchWithProxy(url);
     const data = await res.json();
-    const meta = data.chart.result[0].meta;
+    const result = data.chart.result[0];
+    const meta = result.meta;
     const price = meta.regularMarketPrice;
-    const prev = meta.chartPreviousClose || meta.previousClose || price;
+
+    // 优先从历史收盘价序列中取前一个交易日收盘价作为昨收
+    const closes = (result.indicators && result.indicators.quote && result.indicators.quote[0] && result.indicators.quote[0].close) || [];
+    const validCloses = closes.filter(c => c != null && !isNaN(c));
+    let prev = meta.previousClose || meta.regularMarketPreviousClose;
+    if (validCloses.length >= 2) {
+      // 如果最后一条有效收盘价就是今日实时/最新收盘价，取倒数第二条作为昨收；否则取最后一条
+      const lastClose = validCloses[validCloses.length - 1];
+      prev = Math.abs(lastClose - price) < 1e-4
+        ? validCloses[validCloses.length - 2]
+        : lastClose;
+    }
+    if (!prev) prev = meta.chartPreviousClose || price;
+
     return { price, chg: ((price - prev) / prev) * 100 };
   } catch (e) { return null; }
 }
+
+
+
 
 
 
