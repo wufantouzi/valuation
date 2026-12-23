@@ -5,7 +5,7 @@ const MAX_WATCH = 20;
 const SESSION_KEY = "vango-session";
 
 
-const MA_PERIODS = new Array(5, 10, 30);  // 均线赋值
+const MA_PERIODS = new Array(5, 10, 30);  // 均线赋值  boll/kdj  24  2    
 
 
 
