@@ -1525,7 +1525,9 @@ const NewsModule = {
   },
 
   async fetchEastmoney(pageSize = 40) {
-    const columns =;
+
+    const columns = new Array(101, 102, 103, 105);
+
     const results = [];
     const host = ["np-listapi", "eastmoney", "com"].join(".");
     await Promise.all(columns.map(async (col) => {
