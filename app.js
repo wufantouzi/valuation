@@ -1634,38 +1634,53 @@ const NewsModule = {
     } catch (e) { return []; }
   },
 
-  async fetchNews(force = false) {
+   async fetchNews(force = false) {
     if (this.loading) return;
     this.loading = true;
     const container = document.getElementById('newsListContainer');
     if (container && !this.newsList.length) {
-      container.innerHTML = '<div style="text-align:center;color:#8a8f99;padding:30px 0;font-size:13px;">正在同步全网财经快讯...</div>';
+      container.innerHTML = '<div style="text-align:center;color:#8a8f99;padding:30px 0;font-size:13px;">正在同步财经快讯...</div>';
     }
 
-    try {
-      const [sina, em, jin10, wscn, glh, yahooCorps] = await Promise.all([
-        this.fetchSina(40),
-        this.fetchEastmoney(40),
-        this.fetchJin10(),
-        this.fetchWallstreetcn(40),
-        this.fetchGelonghui(30),
-        this.fetchYahooGlobalCorps()
-      ]);
+    this.newsList = [];
+    const pad2 = n => String(n).padStart(2, '0');
 
-      this.newsList = [...sina, ...em, ...jin10, ...wscn, ...glh, ...yahooCorps];
-      const now = new Date();
-      const pad2 = n => String(n).padStart(2, '0');
-      const timeEl = document.getElementById('newsUpdateTime');
-      if (timeEl) timeEl.textContent = `更新于 ${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
+    const tasks = [
+      this.fetchSina(35),
+      this.fetchEastmoney(35),
+      this.fetchJin10(),
+      this.fetchWallstreetcn(35),
+      this.fetchGelonghui(25),
+      this.fetchYahooGlobalCorps()
+    ];
 
-      this.applyFilter();
-    } catch (e) {
-      if (container) container.innerHTML = '<div style="text-align:center;color:#ef5350;padding:30px 0;font-size:13px;">加载失败，请点击右上角刷新重试</div>';
-    } finally {
-      this.loading = false;
-    }
+    let finished = 0;
+    tasks.forEach(p => {
+      p.then(items => {
+        if (items && items.length) {
+          this.newsList = this.newsList.concat(items);
+          this.applyFilter();
+          const now = new Date();
+          const timeEl = document.getElementById('newsUpdateTime');
+          if (timeEl) timeEl.textContent = `更新于 ${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
+        }
+      }).finally(() => {
+        finished++;
+        if (finished === tasks.length) {
+          this.loading = false;
+          if (!this.newsList.length && container) {
+            container.innerHTML = '<div style="text-align:center;color:#ef5350;padding:30px 0;font-size:13px;">加载超时，请点击右上角刷新重试</div>';
+          }
+        }
+      });
+    });
   },
 
+
+
+
+
+  
   applyFilter() {
     const container = document.getElementById('newsListContainer');
     if (!container) return;
