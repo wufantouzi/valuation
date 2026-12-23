@@ -355,9 +355,9 @@ const GLOBAL_GROUPS = [
     title: "A股核心产业",
     list: [
       { name: "半导体", key: "CN_SEMI", isSector: true },
-      { name: "酿酒", key: "CN_LIQUOR", isSector: true },
       { name: "通信", key: "CN_TELECOM", isSector: true },
       { name: "元器件", key: "CN_COMP", isSector: true },
+      { name: "酒肉食", key: "CN_LIQUOR", isSector: true },
       { name: "医药", key: "CN_PHARMA", isSector: true },
       { name: "汽车", key: "CN_AUTO", isSector: true },
       { name: "化工", key: "CN_CHEM", isSector: true },
