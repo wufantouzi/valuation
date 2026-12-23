@@ -498,22 +498,39 @@ async function fetchUSIndex(symbol) {
     const meta = result.meta;
     const price = meta.regularMarketPrice;
 
-    // 优先从历史收盘价序列中取前一个交易日收盘价作为昨收
+    const timestamps = result.timestamp || [];
     const closes = (result.indicators && result.indicators.quote && result.indicators.quote[0] && result.indicators.quote[0].close) || [];
-    const validCloses = closes.filter(c => c != null && !isNaN(c));
-    let prev = meta.previousClose || meta.regularMarketPreviousClose;
-    if (validCloses.length >= 2) {
-      // 如果最后一条有效收盘价就是今日实时/最新收盘价，取倒数第二条作为昨收；否则取最后一条
-      const lastClose = validCloses[validCloses.length - 1];
-      prev = Math.abs(lastClose - price) < 1e-4
-        ? validCloses[validCloses.length - 2]
-        : lastClose;
+    
+    // 过滤出有效交易日（日期 + 收盘价）
+    const validDays = [];
+    for (let i = 0; i < timestamps.length; i++) {
+      if (closes[i] != null && !isNaN(closes[i])) {
+        const dayStr = new Date(timestamps[i] * 1000).toISOString().slice(0, 10);
+        validDays.push({ day: dayStr, close: closes[i] });
+      }
     }
-    if (!prev) prev = meta.chartPreviousClose || price;
 
+    let prev = meta.regularMarketPreviousClose || meta.previousClose;
+    if (validDays.length >= 2) {
+      const lastDay = validDays[validDays.length - 1];
+      const marketDay = meta.regularMarketTime
+        ? new Date(meta.regularMarketTime * 1000).toISOString().slice(0, 10)
+        : lastDay.day;
+
+      // 如果最后一根 K 线的日期就是当前最新行情日期，昨收价就是倒数第二根；否则就是最后一根
+      prev = (lastDay.day === marketDay)
+        ? validDays[validDays.length - 2].close
+        : lastDay.close;
+    }
+
+    if (!prev) prev = meta.chartPreviousClose || price;
     return { price, chg: ((price - prev) / prev) * 100 };
   } catch (e) { return null; }
 }
+
+
+
+
 
 
 
