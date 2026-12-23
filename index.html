@@ -449,6 +449,20 @@
     .login-row input { flex: 1; }
     #login-msg { font-size: 12px; color: #fbbf24; min-height: 18px; margin-bottom: 6px; }
     .close-btn { position: absolute; right: 14px; top: 10px; font-size: 24px; color: #8a8f99; cursor: pointer; }
+
+
+
+        /* 7x24快讯样式 */
+    .news-tabs { display: flex; gap: 6px; overflow-x: auto; padding: 8px 0; margin-bottom: 6px; border-bottom: 1px solid #1e2433; scrollbar-width: none; }
+    .news-tabs::-webkit-scrollbar { display: none; }
+    .news-tab { padding: 4px 10px; font-size: 12px; border-radius: 6px; background: #161b26; border: 1px solid #262d3d; color: #9ca3af; cursor: pointer; white-space: nowrap; }
+    .news-tab.active { background: #2563eb; border-color: #3b82f6; color: #fff; font-weight: 700; }
+    .news-item { padding: 12px 4px; border-bottom: 1px solid #1e2433; line-height: 1.55; }
+    .news-meta { display: flex; align-items: center; gap: 8px; font-size: 11px; color: #8a8f99; margin-bottom: 4px; }
+    .news-tag { background: #1e2433; color: #60a5fa; padding: 1px 6px; border-radius: 4px; }
+    .news-content { font-size: 13px; color: #e5e7eb; word-break: break-all; }
+    .news-content.important { color: #fbbf24; }
+
   </style>
 </head>
 
@@ -581,12 +595,37 @@
       </div>
     </div>
 
+   
+        <div id="page-news" class="tab-page">
+      <div class="page-header">
+        <div class="page-header-left">
+          <span class="page-title">7×24 财经快讯</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span class="page-sub" id="newsUpdateTime">更新于 --</span>
+          <span onclick="NewsModule.fetchNews(true)" style="font-size:11px;padding:2px 8px;border-radius:5px;background:#1e2536;border:1px solid #2d374d;color:#60a5fa;cursor:pointer;">刷新</span>
+        </div>
+      </div>
+
+      <div class="top-search-bar">
+        <input id="newsKeyword" type="text" placeholder="搜索关键词（如：英伟达、降准、黄金）" oninput="NewsModule.onKeywordInput(this.value)" />
+        <button type="button" class="btn-dark" onclick="NewsModule.clearKeyword()">清空</button>
+      </div>
+
+      <div id="newsTabs" class="news-tabs"></div>
+      <div id="newsListContainer">
+        <div style="text-align:center;color:#8a8f99;padding:30px 0;font-size:13px;">点击刷新或等待加载...</div>
+      </div>
+    </div>
+
     <div class="bottom-tabbar">
       <button type="button" class="tab-btn" data-target="global" onclick="switchAppTab('global')">全球</button>
+      <button type="button" class="tab-btn" data-target="news" onclick="switchAppTab('news')">快讯</button>
       <button type="button" class="tab-btn active" data-target="chart" onclick="switchAppTab('chart')">行情</button>
       <button type="button" class="tab-btn" data-target="val" onclick="switchAppTab('val')">估价</button>
       <button type="button" class="tab-btn" data-target="watch" onclick="switchAppTab('watch')">自选</button>
     </div>
+    
   </div>
 
   <span id="member-status" style="display:none;"></span>
@@ -679,6 +718,12 @@
         loadIndices();
       }
 
+      if (tabKey === 'news' && typeof NewsModule !== 'undefined') {
+        NewsModule.init();
+      }
+
+
+      
 
       
       if (tabKey === 'chart' && typeof resizeCharts === 'function') {
