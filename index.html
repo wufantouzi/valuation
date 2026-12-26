@@ -447,118 +447,133 @@
     .news-content { font-size: 13px; color: #e5e7eb; word-break: break-all; }
     .news-content.important { color: #fbbf24; }
 
-    /* ===================== 电脑版适配（手机完全不变） ===================== */
-    @media (min-width: 769px) {
+    /* ===================== 电脑版：五栏并排 ===================== */
+    @media (min-width: 1100px) {
       html, body {
-        overflow: auto;
-        height: auto;
-        min-height: 100%;
+        overflow: hidden;
+        height: 100%;
       }
 
       .app-container {
-        max-width: 1200px;
-        height: auto;
-        min-height: 100vh;
-        margin: 0 auto;
-        overflow: visible;
-        box-shadow: 0 0 40px rgba(0,0,0,0.45);
-      }
-
-      /* 底部 Tab 改成顶部导航 */
-      .bottom-tabbar {
-        position: sticky;
-        top: 0;
-        bottom: auto;
-        left: auto;
-        transform: none;
+        max-width: 100%;
         width: 100%;
-        max-width: 1200px;
-        height: 52px;
-        border-top: none;
-        border-bottom: 1px solid #222938;
-        background-color: #12161f;
-        z-index: 200;
-        order: -1;
-        padding-bottom: 0;
+        height: 100vh;
+        margin: 0;
+        border: none;
+        display: grid;
+        grid-template-columns: 13% 13% 48% 13% 13%;
+        grid-template-rows: 1fr;
+        gap: 0;
+        overflow: hidden;
       }
 
-      .tab-btn {
-        font-size: 14px;
-        letter-spacing: 0.5px;
-      }
-      .tab-btn.active {
-        background: rgba(59, 130, 246, 0.12);
-        border-radius: 6px;
-        margin: 6px 4px;
+      /* 隐藏底部导航 */
+      .bottom-tabbar {
+        display: none !important;
       }
 
+      /* 所有页面同时显示，变成五栏 */
       .tab-page {
-        padding: 20px 24px 30px;
-        overflow-y: visible;
+        display: flex !important;
+        flex-direction: column;
+        height: 100vh;
+        overflow-y: auto;
+        padding: 14px 12px 20px;
+        border-right: 1px solid #1e2433;
+        background-color: #0f131a;
+      }
+      .tab-page:last-of-type {
+        border-right: none;
       }
 
-      #page-chart.active {
-        overflow: visible;
-        padding-bottom: 30px;
-      }
+      /* 强制排序：全球 | 快讯 | 行情 | 估价 | 自选 */
+      #page-global { order: 1; }
+      #page-news   { order: 2; }
+      #page-chart  { order: 3; }
+      #page-val    { order: 4; }
+      #page-watch  { order: 5; }
 
-      /* 图表更高更宽 */
-      .charts-wrapper {
-        min-height: 520px;
+      /* 行情栏特殊处理 */
+      #page-chart {
+        overflow: hidden;
+        padding-bottom: 16px;
+      }
+      #page-chart .charts-wrapper {
+        flex: 1;
+        min-height: 0;
       }
       #main-chart {
-        flex: 4 1 0;
-        min-height: 320px;
+        min-height: 280px;
       }
       #volume-chart,
       #kdj-chart {
-        min-height: 90px;
+        min-height: 70px;
       }
 
-      /* 搜索栏 */
-      .top-search-bar input {
-        height: 40px;
-        font-size: 14px;
+      /* 缩小部分元素适配窄栏 */
+      .page-title {
+        font-size: 16px;
       }
-      .btn-blue, .btn-dark {
-        height: 40px;
-        padding: 0 16px;
+      .idx-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 6px;
       }
-
-      /* 自选股列表 */
+      .val-grid {
+        grid-template-columns: 1fr;
+      }
       .watch-head,
       .watch-item {
-        grid-template-columns: 90px 1fr 90px 40px;
-        padding: 14px 16px;
+        grid-template-columns: 60px 1fr 60px 28px;
+        font-size: 12px;
+        padding: 10px 6px;
+      }
+      .alert-badge-header {
+        width: 90%;
         font-size: 14px;
+        height: 34px;
+      }
+      .hero-price {
+        font-size: 20px;
+      }
+      .stock-hero-card {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+      }
+      .hero-badges {
+        flex-direction: row;
+        width: 100%;
+        justify-content: space-between;
+        align-items: center;
+      }
+      .status-pill.gold-pill {
+        width: auto;
+      }
+      .top-search-bar {
+        flex-wrap: wrap;
+      }
+      .top-search-bar input {
+        min-width: 120px;
+      }
+      .quick-watch-bar {
+        flex-wrap: wrap;
+        overflow-x: visible;
       }
 
-      /* 全球指数卡片 */
-      .idx-grid {
-        grid-template-columns: repeat(6, 1fr);
-        gap: 10px;
+      /* 窄栏内滚动条更细 */
+      .tab-page::-webkit-scrollbar {
+        width: 5px;
       }
+      .tab-page::-webkit-scrollbar-thumb {
+        background: #2d374d;
+        border-radius: 3px;
+      }
+    }
 
-      /* 估价页 */
-      .val-grid {
-        grid-template-columns: 1fr 1fr 1fr;
-      }
-
-      /* 弹窗 */
-      .modal-card {
-        max-width: 400px;
-      }
-
-      /* 快讯 */
-      .news-item {
-        padding: 14px 8px;
-      }
-      .news-content {
-        font-size: 14px;
-      }
-
-      .page-title {
-        font-size: 22px;
+    /* 中等屏幕稍微调整比例 */
+    @media (min-width: 1100px) and (max-width: 1400px) {
+      .app-container {
+        grid-template-columns: 12% 12% 52% 12% 12%;
       }
     }
   </style>
@@ -774,6 +789,14 @@
   <script src="app.js"></script>
   <script>
     function switchAppTab(tabKey) {
+      // 电脑五栏模式下不切换，直接返回
+      if (window.innerWidth >= 1100) {
+        // 可选：滚动到对应栏
+        const target = document.getElementById('page-' + tabKey);
+        if (target) target.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+        return;
+      }
+
       document.querySelectorAll('.tab-page').forEach(p => p.classList.remove('active'));
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
       const targetPage = document.getElementById('page-' + tabKey);
@@ -884,7 +907,25 @@
     document.addEventListener('click', function(e) {
       const item = e.target.closest('.watch-item');
       if (item && !e.target.classList.contains('remove')) {
-        switchAppTab('chart');
+        if (window.innerWidth < 1100) {
+          switchAppTab('chart');
+        }
+      }
+    });
+
+    // 电脑端加载时主动触发数据
+    window.addEventListener('load', function() {
+      if (window.innerWidth >= 1100) {
+        if (typeof loadIndices === 'function') loadIndices();
+        if (typeof NewsModule !== 'undefined') NewsModule.init();
+        if (typeof resizeCharts === 'function') setTimeout(resizeCharts, 200);
+      }
+    });
+
+    // 窗口大小变化时重新适配图表
+    window.addEventListener('resize', function() {
+      if (typeof resizeCharts === 'function') {
+        setTimeout(resizeCharts, 100);
       }
     });
   </script>
