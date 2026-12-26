@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -16,10 +15,6 @@
       -webkit-tap-highlight-color: transparent;
     }
 
-
-
-    
-    
     .app-container {
       width: 100%;
       max-width: 480px;
@@ -146,11 +141,7 @@
       font-weight: 600;
     }
 
-
-
-    
-
-        .stock-hero-card {
+    .stock-hero-card {
       background-color: #161b26;
       border: 1px solid #262d3d;
       border-radius: 10px;
@@ -253,8 +244,7 @@
       font-weight: 600;
     }
 
-
-        .action-strip {
+    .action-strip {
       background-color: #161b26;
       border: 1px solid #262d3d;
       border-left: 3px solid #f59e0b;
@@ -271,9 +261,6 @@
       word-break: break-word;
     }
 
-
-
-    
     .action-strip.blue-strip {
       border-left-color: #3b82f6;
       color: #60a5fa;
@@ -294,8 +281,7 @@
     #volume-chart { flex: 1 1 0; min-height: 55px; width: 100%; border-top: 1px solid #222836; }
     #kdj-chart { flex: 1 1 0; min-height: 55px; width: 100%; border-top: 1px solid #222836; }
 
-
-        .global-group { margin-bottom: 14px; }
+    .global-group { margin-bottom: 14px; }
     .global-group-title {
       font-size: 13px;
       font-weight: 700;
@@ -450,11 +436,7 @@
     #login-msg { font-size: 12px; color: #fbbf24; min-height: 18px; margin-bottom: 6px; }
     .close-btn { position: absolute; right: 14px; top: 10px; font-size: 24px; color: #8a8f99; cursor: pointer; }
 
-
-
-   
-
-        /* 7x24快讯样式 */
+    /* 7x24快讯样式 */
     .news-tabs { display: flex; align-items: center; gap: 6px; overflow-x: auto; padding: 6px 0 10px; margin-bottom: 6px; border-bottom: 1px solid #1e2433; flex-shrink: 0; min-height: 42px; scrollbar-width: none; }
     .news-tabs::-webkit-scrollbar { display: none; }
     .news-tab { padding: 5px 11px; font-size: 12px; line-height: 1.2; border-radius: 6px; background: #161b26; border: 1px solid #262d3d; color: #9ca3af; cursor: pointer; white-space: nowrap; flex-shrink: 0; }
@@ -465,12 +447,124 @@
     .news-content { font-size: 13px; color: #e5e7eb; word-break: break-all; }
     .news-content.important { color: #fbbf24; }
 
+    /* ===================== 电脑版适配（手机完全不变） ===================== */
+    @media (min-width: 769px) {
+      html, body {
+        overflow: auto;
+        height: auto;
+        min-height: 100%;
+      }
+
+      .app-container {
+        max-width: 1200px;
+        height: auto;
+        min-height: 100vh;
+        margin: 0 auto;
+        overflow: visible;
+        box-shadow: 0 0 40px rgba(0,0,0,0.45);
+      }
+
+      /* 底部 Tab 改成顶部导航 */
+      .bottom-tabbar {
+        position: sticky;
+        top: 0;
+        bottom: auto;
+        left: auto;
+        transform: none;
+        width: 100%;
+        max-width: 1200px;
+        height: 52px;
+        border-top: none;
+        border-bottom: 1px solid #222938;
+        background-color: #12161f;
+        z-index: 200;
+        order: -1;
+        padding-bottom: 0;
+      }
+
+      .tab-btn {
+        font-size: 14px;
+        letter-spacing: 0.5px;
+      }
+      .tab-btn.active {
+        background: rgba(59, 130, 246, 0.12);
+        border-radius: 6px;
+        margin: 6px 4px;
+      }
+
+      .tab-page {
+        padding: 20px 24px 30px;
+        overflow-y: visible;
+      }
+
+      #page-chart.active {
+        overflow: visible;
+        padding-bottom: 30px;
+      }
+
+      /* 图表更高更宽 */
+      .charts-wrapper {
+        min-height: 520px;
+      }
+      #main-chart {
+        flex: 4 1 0;
+        min-height: 320px;
+      }
+      #volume-chart,
+      #kdj-chart {
+        min-height: 90px;
+      }
+
+      /* 搜索栏 */
+      .top-search-bar input {
+        height: 40px;
+        font-size: 14px;
+      }
+      .btn-blue, .btn-dark {
+        height: 40px;
+        padding: 0 16px;
+      }
+
+      /* 自选股列表 */
+      .watch-head,
+      .watch-item {
+        grid-template-columns: 90px 1fr 90px 40px;
+        padding: 14px 16px;
+        font-size: 14px;
+      }
+
+      /* 全球指数卡片 */
+      .idx-grid {
+        grid-template-columns: repeat(6, 1fr);
+        gap: 10px;
+      }
+
+      /* 估价页 */
+      .val-grid {
+        grid-template-columns: 1fr 1fr 1fr;
+      }
+
+      /* 弹窗 */
+      .modal-card {
+        max-width: 400px;
+      }
+
+      /* 快讯 */
+      .news-item {
+        padding: 14px 8px;
+      }
+      .news-content {
+        font-size: 14px;
+      }
+
+      .page-title {
+        font-size: 22px;
+      }
+    }
   </style>
 </head>
 
-
-
-  <body>
+<body>
   <div class="app-container">
 
     <div id="page-global" class="tab-page">
@@ -486,15 +580,10 @@
       <div id="idxGrid"></div>
     </div>
 
-
-
-
-   
     <div id="page-chart" class="tab-page active">
       <div class="page-header">
         <div class="page-header-left">
           <span class="page-title">日线行情图</span>
-       <!--   <span class="page-sub">WuFan 量化</span>        直接删掉这一行 -->
         </div>
       </div>
 
@@ -553,9 +642,7 @@
       <div id="val-result"></div>
       <div id="val-paywall"></div>
 
-
-
-           <div class="dark-card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+      <div class="dark-card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
         <div style="display:flex;align-items:center;gap:8px;min-width:0;flex:1;">
           <div id="val-account" style="font-size:12px;color:#cbd5e1;line-height:1.5;">未登录</div>
           <span class="status-pill action-login" id="valLoginBtn" onclick="showLogin()">登录</span>
@@ -566,11 +653,6 @@
         </div>
       </div>
 
-
-      
-
-      
-
       <div class="dark-card val-tip">
         <p><strong>【估价】简介</strong></p>
         <p>1】估价由Ai提取财务数据,经模型估算形成。支持5000+A股与3500+美股量化估价参考。</p>
@@ -579,7 +661,6 @@
         <p><strong>【信号】简介</strong></p>
         <p>1】信号由历史K线与当前价格计算而成。支持A股、美股、港股的指标信号查看，便直观观察</p>
         <p>2】信号显示结果仅供参考，不保证绝对收益，盈亏自负。</p>
-        
       </div>
     </div>
 
@@ -597,8 +678,7 @@
       </div>
     </div>
 
-   
-        <div id="page-news" class="tab-page">
+    <div id="page-news" class="tab-page">
       <div class="page-header">
         <div class="page-header-left">
           <span class="page-title">7×24 财经快讯</span>
@@ -648,8 +728,7 @@
     </div>
   </div>
 
-
-    <!-- --扫码开通弹窗 ---->
+  <!-- 扫码开通弹窗 -->
   <div id="payModal">
     <div class="modal-card">
       <span class="close-btn" onclick="closePayModal()">&times;</span>
@@ -664,7 +743,6 @@
     </div>
   </div>
 
-
   <!-- 退出登录确认弹窗 -->
   <div id="logoutModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.78);z-index:999;justify-content:center;align-items:center;padding:16px;">
     <div class="modal-card" style="max-width:300px;padding:22px 18px;">
@@ -677,13 +755,7 @@
     </div>
   </div>
 
-
-
-
-
-    
-
-  <!-- 板块成分股详情弹窗（复刻小程序 sector-detail） -->
+  <!-- 板块成分股详情弹窗 -->
   <div id="sectorModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.8);z-index:998;justify-content:center;align-items:center;padding:14px;">
     <div class="modal-card" style="max-width:440px;max-height:82vh;display:flex;flex-direction:column;padding:16px 14px;text-align:left;">
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;border-bottom:1px solid #262d3d;padding-bottom:8px;">
@@ -699,14 +771,7 @@
     </div>
   </div>
 
-
-
-
-
-
-
-    
-      <script src="app.js"></script>
+  <script src="app.js"></script>
   <script>
     function switchAppTab(tabKey) {
       document.querySelectorAll('.tab-page').forEach(p => p.classList.remove('active'));
@@ -724,10 +789,6 @@
         NewsModule.init();
       }
 
-
-      
-
-      
       if (tabKey === 'chart' && typeof resizeCharts === 'function') {
         setTimeout(resizeCharts, 60);
       }
@@ -772,7 +833,6 @@
       });
     };
 
-
     const _origRenderValAccount = window.renderValAccount;
     window.renderValAccount = function() {
       if (typeof _origRenderValAccount === 'function') _origRenderValAccount();
@@ -803,11 +863,6 @@
         if (vipPill) vipPill.textContent = '会员:未开通';
       }
     };
-
-
-
-    
-    
 
     const statusObserver = new MutationObserver(() => {
       const st = document.getElementById('status');
