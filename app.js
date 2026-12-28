@@ -1177,7 +1177,9 @@ function switchValMarket(m, clear = true) {
   document.querySelectorAll(".market-btn").forEach(b => b.classList.toggle("active", b.dataset.market === m));
   const input = document.getElementById("val-query");
   if (!input) return;
-  input.placeholder = m === "us" ? "美股如 AAPL" : "A股如 600600";
+  if (m === "us") input.placeholder = "美股如 AAPL";
+  else if (m === "hk") input.placeholder = "港股如 00700";
+  else input.placeholder = "A股如 600600";
   if (clear) {
     input.value = "";
     document.getElementById("val-result").style.display = "none";
@@ -1185,6 +1187,9 @@ function switchValMarket(m, clear = true) {
     document.getElementById("val-status").textContent = "";
   }
 }
+
+
+
 
 function restoreValSession() {
   try {
@@ -1374,8 +1379,11 @@ window.onload = () => {
   document.getElementById("btnLogout").onclick = logout;
   document.getElementById("btnLogoutVal").onclick = logout;
   document.getElementById("btnValLookup").onclick = doValLookup;
-  document.getElementById("btnMktCn").onclick = () => switchValMarket("cn");
-  document.getElementById("btnMktUs").onclick = () => switchValMarket("us");
+  
+ document.getElementById("btnMktCn").onclick = () => switchValMarket("cn");
+ document.getElementById("btnMktUs").onclick = () => switchValMarket("us");
+ document.getElementById("btnMktHk").onclick = () => switchValMarket("hk");
+  
   document.getElementById("btnSms").onclick = sendValSms;
   document.getElementById("btnDoLogin").onclick = doValLogin;
   document.getElementById("btnHideLogin").onclick = hideLogin;
