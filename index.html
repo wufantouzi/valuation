@@ -15,6 +15,9 @@
       -webkit-tap-highlight-color: transparent;
     }
 
+
+
+    
     
     .app-container {
       width: 100%;
@@ -346,13 +349,18 @@
       border-radius: 12px;
       padding: 14px;
       margin-bottom: 12px;
-    }
-    .market-switch { display: flex; gap: 8px; margin-bottom: 10px; }
+ 
+
+
+    .market-switch { display: flex; gap: 6px; margin-bottom: 10px; }
     .market-btn {
-      flex: 1; height: 34px; line-height: 34px; text-align: center;
-      border-radius: 8px; border: 1px solid #262d3d; background-color: #0f131a;
-      color: #9ca3af; font-size: 13px; cursor: pointer;
-    }
+       flex: 1; height: 32px; line-height: 32px; text-align: center;
+       border-radius: 8px; border: 1px solid #262d3d; background-color: #0f131a;
+       color: #9ca3af; font-size: 12px; cursor: pointer;
+       padding: 0 4px;
+   }
+    
+    
     .market-btn.active {
       border-color: #f59e0b; color: #fbbf24;
       background-color: rgba(245, 158, 11, 0.15); font-weight: 600;
@@ -686,11 +694,16 @@
         <span class="page-sub">查询统计：<b id="stat-query" style="color:#fbbf24;">-</b></span>
       </div>
 
-      <div class="dark-card">
+    
+
         <div class="market-switch">
-          <button type="button" class="market-btn active" data-market="cn" id="btnMktCn">A股</button>
-          <button type="button" class="market-btn" data-market="us" id="btnMktUs">美股</button>
-        </div>
+             <button type="button" class="market-btn active" data-market="cn" id="btnMktCn">A股</button>
+             <button type="button" class="market-btn" data-market="us" id="btnMktUs">美股</button>
+             <button type="button" class="market-btn" data-market="hk" id="btnMktHk">港股</button>
+       </div>
+
+
+        
         <div class="search-row">
           <input id="val-query" type="text" placeholder="代码或名称" />
           <button type="button" class="btn-gold" id="btnValLookup">查估值</button>
@@ -714,7 +727,7 @@
 
       <div class="dark-card val-tip">
         <p><strong>【估价】简介</strong></p>
-        <p>1】估价由Ai提取财务数据,经模型估算形成。支持5000+A股与3500+美股量化估价参考。</p>
+        <p>1】估价由Ai提取财务数据,经模型估算形成。支持5000+A股与3500+美股与600+港股量化估价参考。</p>
         <p>2】开通会员可点上方按钮，或联系 QQ:2416817411 / 微信:TrustFan</p>
         <p>3】估价查询结果仅供参考，不保证绝对收益，盈亏自负。</p>
         <p><strong>【信号】简介</strong></p>
